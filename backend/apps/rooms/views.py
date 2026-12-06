@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.db import transaction, models
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -39,15 +39,35 @@ def room_detail(request, pk):
             bed__room=room, date_to__isnull=True
         ).select_related("member")
     }
-    slot_rows = [
-        {"bed": slot, "member": occupied.get(slot.pk).member if slot.pk in occupied else None}
-        for slot in slots
-    ]
+    from apps.payments.models import MonthlyBill
+    from decimal import Decimal
+
+    current_month = timezone.localdate().replace(day=1)
+    member_ids = [allocation.member_id for allocation in occupied.values()]
+    bills_by_member = {}
+    for bill in MonthlyBill.objects.filter(
+        member_id__in=member_ids, billing_month=current_month
+    ).annotate(paid_total=Sum("payment_allocations__amount")):
+        bill.paid_total = bill.paid_total or Decimal("0.00")
+        bill.balance_total = max(bill.amount_due - bill.paid_total, Decimal("0.00"))
+        bills_by_member[bill.member_id] = bill
+
+    slot_rows = []
+    for slot in slots:
+        allocation = occupied.get(slot.pk)
+        member = allocation.member if allocation else None
+        slot_rows.append({
+            "bed": slot,
+            "member": member,
+            "bill": bills_by_member.get(member.pk) if member else None,
+        })
+
     occupied_count = len(occupied)
     return render(request, "rooms/room_detail.html", {
         "room": room,
         "beds": slots,
         "slot_rows": slot_rows,
+        "current_month": current_month,
         "occupied_count": occupied_count,
         "available_count": max(room.capacity - occupied_count, 0),
     })

@@ -20,6 +20,27 @@
       {% if slot.member %}
         <h2>{{ slot.member.full_name }}</h2>
         <p>{{ slot.member.phone_number }}</p>
+        {% if slot.bill %}
+          <p style="margin:10px 0 4px"><strong>{{ current_month|date:"F Y" }}:</strong>
+            {% if slot.bill.balance_total <= 0 %}
+              <span style="color:#187344;font-weight:700">PAID</span>
+            {% else %}
+              <span style="color:#a34c12;font-weight:700">Due ₹{{ slot.bill.balance_total|floatformat:2 }}</span>
+            {% endif %}
+          </p>
+          {% if slot.bill.balance_total > 0 %}
+            <form method="post" action="{% url 'payments:quick_mark_paid' slot.bill.pk %}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">
+              {% csrf_token %}
+              <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
+              <select name="payment_method" aria-label="Payment method" style="max-width:130px;padding:7px;border:1px solid #d7dee8;border-radius:8px">
+                <option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option>
+              </select>
+              <button class="btn" type="submit" onclick="return confirm('Record the full remaining balance as paid?')">✓ Mark PAID</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <p style="color:#64748b;font-size:12px">No bill generated for {{ current_month|date:"F Y" }}.</p>
+        {% endif %}
       {% else %}
         <h2>Available</h2>
         <p>This place is vacant</p>

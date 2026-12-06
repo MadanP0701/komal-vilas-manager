@@ -43,7 +43,7 @@
   <div class="payment-stat"><span>Payment status</span><strong>{{ paid_count }}/{{ tenant_count }}</strong><small>{{ partial_count }} partial · {{ unpaid_count }} unpaid</small></div>
 </div>
 <div class="section-title"><h2>Pending payments</h2><small>People who still have a balance for {{ selected_month }}</small></div>
-<div class="panel table-wrap"><table class="payment-table"><thead><tr><th>Tenant</th><th>Phone</th><th>Room / bed</th><th>Rent due</th><th>Paid</th><th>Still owes</th><th>Status</th><th></th></tr></thead><tbody>
+<div class="panel table-wrap"><table class="payment-table"><thead><tr><th>Tenant</th><th>Phone</th><th>Room / bed</th><th>Rent due</th><th>Paid</th><th>Still owes</th><th>Status</th><th>Quick action</th><th></th></tr></thead><tbody>
 {% for bill in pending_bills %}
 <tr>
   <td><strong>{{ bill.member.full_name }}</strong></td>
@@ -53,9 +53,10 @@
   <td>₹{{ bill.paid_total|floatformat:2 }}</td>
   <td><strong>₹{{ bill.outstanding|floatformat:2 }}</strong></td>
   <td>{% if bill.payment_status == "Partially paid" %}<span class="status-pill status-partial">Partially paid</span>{% else %}<span class="status-pill status-pending">Unpaid</span>{% endif %}</td>
+  <td><form method="post" action="{% url 'payments:quick_mark_paid' bill.pk %}" style="display:flex;gap:6px;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="return_to" value="{{ request.get_full_path }}"><select name="payment_method" aria-label="Payment method"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option></select><button class="btn" type="submit" onclick="return confirm('Record the remaining ₹{{ bill.outstanding|floatformat:2 }} as paid?')">Mark PAID</button></form></td>
   <td><a href="{% url 'payments:member_dues' bill.member_id %}">Details</a></td>
 </tr>
-{% empty %}<tr><td colspan="8" class="empty-state">🎉 No pending rent for this month. Everyone with a generated bill is fully paid.</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="9" class="empty-state">🎉 No pending rent for this month. Everyone with a generated bill is fully paid.</td></tr>{% endfor %}
 </tbody></table></div>
 <div class="section-title"><h2>All tenant payments</h2><small>Complete month-wise status</small></div>
 <div class="panel table-wrap"><table class="payment-table"><thead><tr><th>Tenant</th><th>Rent due</th><th>Paid</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>

@@ -5,6 +5,8 @@ from django.contrib import messages
 from django.db import transaction, models
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from apps.members.models import Member
 from .forms import MonthlyBillForm, PaymentForm, BillAllocationForm
@@ -16,15 +18,17 @@ def bill_list(request):
 
     # Default to the current month, while allowing the manager to inspect any
     # previous billing month without opening individual member records.
-    selected_month = request.GET.get("month", date.today().strftime("%Y-%m"))
+    today = timezone.localdate()
+    selected_month = request.GET.get("month", today.strftime("%Y-%m"))
     try:
         year, month = [int(part) for part in selected_month.split("-")]
         month_start = date(year, month, 1)
         if month < 1 or month > 12:
             raise ValueError
     except (TypeError, ValueError):
-        month_start = date.today().replace(day=1)
+        month_start = today.replace(day=1)
         selected_month = month_start.strftime("%Y-%m")
+        year, month = month_start.year, month_start.month
 
     from calendar import monthrange
     from apps.rooms.models import RoomAllocation
@@ -84,6 +88,54 @@ def bill_list(request):
     })
 
 
+
+
+def quick_mark_paid(request, bill_id):
+    """Record the remaining balance as a real payment from any bill screen."""
+    if request.method != "POST":
+        return redirect("payments:bill_list")
+
+    return_to = request.POST.get("return_to", "")
+    if not url_has_allowed_host_and_scheme(return_to, allowed_hosts={request.get_host()}):
+        return_to = ""
+
+    method = request.POST.get("payment_method", "cash")
+    valid_methods = {choice[0] for choice in Payment.PAYMENT_METHODS}
+    if method not in valid_methods:
+        method = "cash"
+
+    with transaction.atomic():
+        bill = get_object_or_404(
+            MonthlyBill.objects.select_for_update().select_related("member"),
+            pk=bill_id,
+        )
+        paid = (
+            PaymentAllocation.objects.filter(bill=bill)
+            .aggregate(total=Sum("amount"))["total"]
+            or Decimal("0.00")
+        )
+        balance = max(bill.amount_due - paid, Decimal("0.00"))
+        if balance <= 0:
+            messages.info(request, f"{bill.member.full_name}'s {bill.billing_month:%B %Y} bill is already paid.")
+        else:
+            payment = Payment.objects.create(
+                amount=balance,
+                payment_method=method,
+                payment_date=timezone.now(),
+                notes=f"Quick marked as fully paid for {bill.billing_month:%B %Y}.",
+            )
+            PaymentAllocation.objects.create(payment=payment, bill=bill, amount=balance)
+            messages.success(
+                request,
+                f"₹{balance:,.2f} recorded for {bill.member.full_name}. "
+                f"{bill.billing_month:%B %Y} is now fully paid.",
+            )
+
+    if return_to:
+        return redirect(return_to)
+    return redirect("payments:bill_list")
+
+
 def bill_create(request):
     form = MonthlyBillForm(request.POST or None)
     if form.is_valid():
@@ -98,7 +150,16 @@ def bill_create(request):
 
 
 def payment_list(request):
-    payments = Payment.objects.order_by("-payment_date", "-created_at")
+    payments = Payment.objects.prefetch_related(
+        "allocations__bill__member"
+    ).order_by("-payment_date", "-created_at")
+    for payment in payments:
+        payment.member_names = ", ".join(
+            dict.fromkeys(a.bill.member.full_name for a in payment.allocations.all())
+        ) or "—"
+        payment.bill_months = ", ".join(
+            dict.fromkeys(a.bill.billing_month.strftime("%b %Y") for a in payment.allocations.all())
+        ) or "—"
     return render(request, "payments/payment_list.html", {"payments": payments})
 
 
@@ -185,7 +246,7 @@ def member_dues(request, member_id):
 
     for bill in bills:
         paid = bill.paid_total or Decimal("0.00")
-        due = bill.amount_due - paid
+        due = max(bill.amount_due - paid, Decimal("0.00"))
         outstanding_total += due
         rows.append({"bill": bill, "paid": paid, "due": due})
 

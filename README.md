@@ -77,3 +77,15 @@ production use, configure PostgreSQL, production secrets, `DEBUG=False`, HTTPS,
 restricted staff permissions, and tested automated backups. Financial records
 should be reconciled against bank/UPI statements; this application is not a
 substitute for a professionally reviewed accounting system.
+
+
+## Quick payment actions and simpler daily workflow
+
+- **Mark PAID from the room:** each occupied tenant card shows the current month's bill and remaining balance. Choose Cash, UPI or Bank and press **Mark PAID**.
+- **Mark PAID from Excel Centre:** open **Excel Centre → Monthly bills** and use the action beside the relevant bill.
+- The same shortcut is available from **Rent & Payments** and the tenant's **Monthly dues** page.
+- The shortcut creates a real `Payment` and `PaymentAllocation` record for the **remaining balance**. A partially paid bill is therefore settled only for what is still outstanding; it is not just relabelled as paid.
+- Payment history and the Excel Centre Payments tab now show the tenant and bill month linked to each payment.
+- No database schema change or migration is required for these shortcuts.
+
+Choose the correct payment method before pressing the button. The action is available only when a monthly bill exists; generate the month's bills first if a tenant's room card says no bill has been generated.

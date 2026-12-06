@@ -25,7 +25,9 @@ def register_home(request):
     members = Member.objects.all().order_by("full_name")
     if search:
         members = members.filter(full_name__icontains=search) | members.filter(phone_number__icontains=search)
-    payments = Payment.objects.all().order_by("-payment_date", "-created_at")
+    payments = Payment.objects.prefetch_related(
+        "allocations__bill__member"
+    ).order_by("-payment_date", "-created_at")
     bills = MonthlyBill.objects.select_related("member").annotate(
         paid_total=Sum("payment_allocations__amount")
     ).order_by("-billing_month", "member__full_name")
@@ -45,9 +47,18 @@ def register_home(request):
         bill.paid_total = _money(bill.paid_total)
         bill.balance_total = max(bill.amount_due - bill.paid_total, Decimal("0.00"))
 
+    payments = list(payments[:500])
+    for payment in payments:
+        payment.member_names = ", ".join(
+            dict.fromkeys(a.bill.member.full_name for a in payment.allocations.all())
+        ) or "—"
+        payment.bill_months = ", ".join(
+            dict.fromkeys(a.bill.billing_month.strftime("%b %Y") for a in payment.allocations.all())
+        ) or "—"
+
     context = {
         "tab": tab, "search": search,
-        "members": members[:500], "payments": payments[:500],
+        "members": members[:500], "payments": payments,
         "bills": bills, "expenses": expenses[:500],
         "occupancy": occupancy[:500],
         "member_count": Member.objects.count(),

@@ -120,9 +120,15 @@ def bulk_rent(request):
     from django.db import transaction
     from django.shortcuts import redirect
     from .models import RoomFeeHistory
-    rooms = Room.objects.filter(is_active=True, floor__branch__is_active=True).select_related("floor__branch").order_by("floor__branch__name", "floor__floor_number", "room_number")
+    from django.db.models import Prefetch
+    branch_id = request.GET.get("branch") or request.POST.get("branch") or ""
+    fee_records = RoomFeeHistory.objects.filter(effective_from__lte=timezone.localdate()).order_by("-effective_from", "-created_at")
+    rooms = Room.objects.filter(is_active=True, floor__branch__is_active=True).select_related("floor__branch").prefetch_related(Prefetch("fee_history", queryset=fee_records)).order_by("floor__branch__name", "floor__floor_number", "room_number")
+    if branch_id.isdigit():
+        rooms = rooms.filter(floor__branch_id=int(branch_id))
     for room in rooms:
-        room.current_rent = room.fee_history.filter(effective_from__lte=timezone.localdate()).order_by("-effective_from", "-created_at").values_list("monthly_fee", flat=True).first()
+        room.current_rent = next(iter(room.fee_history.all()), None)
+        room.current_rent = room.current_rent.monthly_fee if room.current_rent else None
     if request.method == "POST":
         ids = request.POST.getlist("rooms")
         try:
@@ -135,7 +141,7 @@ def bulk_rent(request):
                 for room in selected:
                     RoomFeeHistory.objects.create(room=room, monthly_fee=amount, effective_from=effective)
             messages.success(request, f"₹{amount:,.2f} monthly rent applied to {len(selected)} room(s) from {effective:%d %b %Y}.")
-            return redirect("rooms:bulk_rent")
+            return redirect(f"/rooms/pricing/bulk/?branch={branch_id}" if branch_id else "rooms:bulk_rent")
         except (ValueError, InvalidOperation) as exc:
             messages.error(request, str(exc) or "Enter a valid rent and effective date.")
-    return render(request, "rooms/bulk_rent.html", {"rooms": rooms, "today": timezone.localdate()})
+    return render(request, "rooms/bulk_rent.html", {"rooms": rooms, "today": timezone.localdate(), "branch_id": branch_id})

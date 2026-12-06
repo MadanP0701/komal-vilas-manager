@@ -1,4 +1,10 @@
-{% extends "branches/base.html" %}{% block content %}
-<p class="crumb"><a href="{% url 'branches:branch_list' %}">Branches</a> / <a href="{% url 'branches:branch_detail' floor.branch.pk %}">{{ floor.branch.name }}</a> / {{ floor.name|default:floor.floor_number }}</p>
-<div class="heading"><div><small>FLOOR {{ floor.floor_number }} · {{ floor.branch.name }}</small><h1>{{ floor.name|default:"Floor" }}</h1><p>Rooms on this floor</p></div><a class="btn" href="{% url 'rooms:room_add' floor.pk %}">＋ Add room</a></div>
-<div class="cards">{% for room in rooms %}<a class="card" href="{% url 'rooms:room_detail' room.pk %}"><small>ROOM</small><h2>{{ room.room_number }}</h2><p>Capacity: {{ room.capacity }} beds</p><b>View beds →</b></a>{% empty %}<div class="empty">No rooms yet. Add a room to this floor.</div>{% endfor %}</div>{% endblock %}
+{% extends "branches/base.html" %}
+{% block title %}{{ floor.name|default:floor.floor_number }} | {{ floor.branch.name }}{% endblock %}
+{% block breadcrumb %}{{ floor.branch.name }} / Floor {{ floor.floor_number }}{% endblock %}
+{% block content %}
+<div class="breadcrumbs"><a href="{% url 'branches:branch_list' %}">Branches</a><span>/</span><a href="{% url 'branches:branch_detail' floor.branch.pk %}?month={{ month_value }}">{{ floor.branch.name }}</a><span>/</span>Floor {{ floor.floor_number }}</div>
+<div class="page-head"><div><div class="eyebrow">{{ floor.branch.name }} · FLOOR {{ floor.floor_number }}</div><h1>{{ floor.name|default:'Floor' }}</h1><p class="muted">Rooms, occupancy and rent collection for this floor.</p></div><div class="head-actions"><a class="btn btn-light" href="{% url 'rooms:bulk_rent' %}?branch={{ floor.branch.pk }}">₹ Set room rent</a><a class="btn" href="{% url 'rooms:room_add' floor.pk %}">＋ Add room</a></div></div>
+<section class="collection-banner"><div><span>OUTSTANDING TO COLLECT · {{ selected_month|date:'F Y' }}</span><strong>₹{{ floor.outstanding|default:'0.00'|floatformat:2 }}</strong><small>{{ floor.occupied|default:0 }} currently occupied bed(s)</small></div><form method="get"><label>Billing month<input type="month" name="month" value="{{ month_value }}"></label><button class="btn btn-light" type="submit">View</button></form></section>
+<div class="section-heading"><div><h2>Rooms</h2><p>Select a room to manage its beds and occupants.</p></div></div>
+<div class="room-grid">{% for room in rooms %}<a class="room-card" href="{% url 'rooms:room_detail' room.pk %}"><span>ROOM</span><h3>{{ room.room_number }}</h3><p>{{ room.capacity }} beds configured</p><b>Manage room →</b></a>{% empty %}<div class="empty-state"><p>No rooms on this floor yet.</p><a class="btn" href="{% url 'rooms:room_add' floor.pk %}">Add room</a></div>{% endfor %}</div>
+{% endblock %}

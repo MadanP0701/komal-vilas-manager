@@ -2,14 +2,14 @@
 {% block title %}Room pricing | Komal Vilas{% endblock %}
 {% block breadcrumb %}Room pricing{% endblock %}
 {% block content %}
-<div class="analytics-heading"><div><div class="eyebrow">SETTINGS</div><h1>Room pricing</h1><p class="muted">Select one or more rooms and apply a monthly rent from an effective date.</p></div></div>
-<form method="post" class="analytics-panel" style="max-width:850px">{% csrf_token %}
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Bulk update rent</h2><label><input type="checkbox" id="select-all"> Select all rooms</label></div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:18px 0">
-  {% for room in rooms %}<label style="border:1px solid #dbe3eb;border-radius:10px;padding:12px;display:flex;gap:10px;align-items:center"><input type="checkbox" name="rooms" value="{{ room.pk }}"><span><strong>{{ room.floor.branch.name }} · Room {{ room.room_number }}</strong><small style="display:block;color:#64748b">Floor {{ room.floor.floor_number }} · {{ room.capacity }} beds · {% if room.current_rent %}₹{{ room.current_rent }} / month{% else %}Rent not set{% endif %}</small></span></label>{% empty %}<p>No active rooms found. Add rooms under Branches first.</p>{% endfor %}
+<div class="page-head"><div><div class="eyebrow">BRANCH OPERATIONS</div><h1>Set room rent</h1><p class="muted">Select multiple rooms in this branch and apply one monthly rent.</p></div></div>
+<form method="post" class="pricing-panel">{% csrf_token %}{% if branch_id %}<input type="hidden" name="branch" value="{{ branch_id }}">{% endif %}
+  <div class="pricing-head"><div><h2>Choose rooms</h2><p>Current rent is shown beside each room.</p></div><label class="select-all"><input type="checkbox" id="select-all"> Select all</label></div>
+  <div class="pricing-room-grid">
+  {% for room in rooms %}<label class="pricing-room"><input type="checkbox" name="rooms" value="{{ room.pk }}"><span><strong>{{ room.floor.branch.name }} · Room {{ room.room_number }}</strong><small>Floor {{ room.floor.floor_number }} · {{ room.capacity }} beds · {% if room.current_rent %}₹{{ room.current_rent }} / month{% else %}Rent not set{% endif %}</small></span></label>{% empty %}<p>No active rooms found. Add rooms under Branches first.</p>{% endfor %}
   </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px"><label>Monthly rent (₹)<input type="number" name="monthly_fee" min="0.01" step="0.01" required style="display:block;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px"></label><label>Effective from<input type="date" name="effective_from" value="{{ today|date:'Y-m-d' }}" required style="display:block;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px"></label></div>
-  <p style="color:#64748b;font-size:13px">This adds a dated price record. Earlier bills and rent history remain unchanged.</p><button class="btn" type="submit">Apply rent to selected rooms</button>
+  <div class="pricing-fields"><label>Monthly rent (₹)<input type="number" name="monthly_fee" min="0.01" step="0.01" required></label><label>Effective from<input type="date" name="effective_from" value="{{ today|date:'Y-m-d' }}" required></label></div>
+  <p class="helper-text">This adds a dated price record. Earlier bills and rent history remain unchanged.</p><button class="btn" type="submit">Apply rent to selected rooms</button>
 </form>
-<script>document.getElementById('select-all').addEventListener('change',e=>document.querySelectorAll('input[name="rooms"]').forEach(x=>x.checked=e.target.checked));</script>
+<script>document.getElementById('select-all')?.addEventListener('change',e=>document.querySelectorAll('input[name="rooms"]').forEach(x=>x.checked=e.target.checked));</script>
 {% endblock %}

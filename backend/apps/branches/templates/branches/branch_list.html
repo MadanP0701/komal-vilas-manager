@@ -1,3 +1,10 @@
-{% extends "branches/base.html" %}{% block content %}
-<div class="heading"><div><small>PROPERTY STRUCTURE</small><h1>Branches</h1><p>Start with a branch, then add its floors, rooms and beds.</p></div><a class="btn" href="{% url 'branches:branch_add' %}">＋ Add branch</a></div>
-<div class="cards">{% for branch in branches %}<a class="card" href="{% url 'branches:branch_detail' branch.pk %}"><small>BRANCH</small><h2>{{ branch.name }}</h2><p>{{ branch.address|default:"No address added" }}</p><b>Open branch →</b></a>{% empty %}<div class="empty">No branches yet. Add your first branch to begin.</div>{% endfor %}</div>{% endblock %}
+{% extends "branches/base.html" %}
+{% block title %}Branches | Komal Vilas{% endblock %}
+{% block breadcrumb %}Branches{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">PROPERTY PORTFOLIO</div><h1>Branches</h1><p class="muted">Monitor collections and occupancy across your properties.</p></div><a class="btn" href="{% url 'branches:branch_add' %}">＋ Add branch</a></div>
+<form class="month-toolbar" method="get"><label>Collection period <input type="month" name="month" value="{{ month_value }}"></label><button class="btn btn-light" type="submit">Update</button></form>
+<div class="branch-grid">
+{% for branch in branches %}<a class="branch-card" href="{% url 'branches:branch_detail' branch.pk %}?month={{ month_value }}"><div class="branch-card-top"><span class="branch-icon">⌂</span><span class="status-pill {% if branch.is_active %}is-active{% else %}is-inactive{% endif %}">{% if branch.is_active %}Active{% else %}Inactive{% endif %}</span></div><div class="branch-title">{{ branch.name }}</div><div class="branch-address">{{ branch.address|default:'Address not added' }}</div><div class="branch-metrics"><div><span>OUTSTANDING TO COLLECT</span><strong class="money-due">₹{{ branch.outstanding|floatformat:2 }}</strong></div><div><span>ROOMS</span><strong>{{ branch.room_count }}</strong></div><div><span>FLOORS</span><strong>{{ branch.floors_for_display|length }}</strong></div></div><div class="branch-card-footer">View branch collections &amp; rooms <b>→</b></div></a>{% empty %}<div class="empty-state"><h2>No branches yet</h2><p>Add your first branch to begin managing rooms and collections.</p><a class="btn" href="{% url 'branches:branch_add' %}">Add branch</a></div>{% endfor %}
+</div>
+{% endblock %}

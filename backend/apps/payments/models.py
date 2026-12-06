@@ -16,6 +16,13 @@ class MonthlyBill(models.Model):
         related_name='monthly_bills'
     )
 
+    # Snapshot the room when the bill is generated so branch/floor reporting
+    # remains stable if the resident moves later.
+    room = models.ForeignKey(
+        'rooms.Room', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='monthly_bills'
+    )
+
     billing_month = models.DateField()
 
     amount_due = models.DecimalField(

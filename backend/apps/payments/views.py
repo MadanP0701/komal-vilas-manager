@@ -229,7 +229,7 @@ def generate_monthly_bills(request):
             if not fee:
                 skipped += 1
                 continue
-            MonthlyBill.objects.create(member=allocation.member, billing_month=month_start, amount_due=fee.monthly_fee)
+            MonthlyBill.objects.create(member=allocation.member, room=allocation.bed.room, billing_month=month_start, amount_due=fee.monthly_fee)
             created += 1
     messages.success(request, f"Generated {created} bill(s) for {month_start:%B %Y}. {skipped} allocation(s) skipped (already billed or no rent set).")
     return redirect("payments:bill_list")

@@ -1,0 +1,23 @@
+KOMAL VILAS - BRANCH COLLECTIONS & UI UPDATE
+
+What's changed:
+- Room rent is now accessed from the relevant Branch or Floor page, not Settings.
+- Branch cards show outstanding rent for the selected billing month.
+- Opening a branch shows the total outstanding amount and a floor-by-floor breakdown.
+- Opening a floor shows its outstanding amount and room list.
+- Members now shows each person's total outstanding balance across generated bills, with a direct account link.
+- Member list includes quick search by name or phone.
+- Updated responsive styling for branch, floor, room pricing and member screens.
+- Newly generated monthly bills save the room snapshot, so future room moves do not shift those bills to a different branch/floor in reports.
+
+Update steps:
+1. Back up backend/db.sqlite3 before replacing files.
+2. Extract this ZIP directly into the existing komal-vilas project folder and replace files.
+3. Open a terminal in the backend folder.
+4. Run: python manage.py migrate
+5. Run: python manage.py runserver
+
+Important:
+- Branch/floor outstanding totals include bills generated for the selected month. If no bills have been generated for that month, the amount can show ₹0 even when residents are allocated to rooms.
+- New bills save their room snapshot. Older bills created before this update have no room snapshot and are attributed using the member's current active allocation where available.
+- Python compilation and ZIP integrity were checked. A full Django runtime/browser test was not possible in the build environment because Django is not installed there.

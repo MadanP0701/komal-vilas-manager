@@ -3,6 +3,9 @@ from django.views.generic import ListView, CreateView
 from django.shortcuts import redirect, render
 from django.contrib import messages
 from django.db import transaction
+from decimal import Decimal
+from django.db.models import Prefetch
+from apps.payments.models import MonthlyBill
 from .models import Member
 from apps.rooms.models import RoomAllocation
 from .forms import MemberForm, RoomAllocationForm
@@ -13,6 +16,18 @@ class MemberListView(ListView):
     template_name = "members/member_list.html"
     context_object_name = "members"
     ordering = ["full_name"]
+
+    def get_queryset(self):
+        queryset = Member.objects.order_by("full_name").prefetch_related(
+            Prefetch("monthly_bills", queryset=MonthlyBill.objects.prefetch_related("payment_allocations"))
+        )
+        for member in queryset:
+            outstanding = Decimal("0.00")
+            for bill in member.monthly_bills.all():
+                paid = sum((allocation.amount for allocation in bill.payment_allocations.all()), Decimal("0.00"))
+                outstanding += max(bill.amount_due - paid, Decimal("0.00"))
+            member.total_outstanding = outstanding
+        return queryset
 
 
 class MemberCreateView(CreateView):

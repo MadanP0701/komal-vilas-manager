@@ -1,0 +1,9 @@
+{% extends "members/base.html" %}
+{% block content %}
+<div class="heading"><div><p class="eyebrow">RESIDENT MANAGEMENT</p><h1>{{ page_title }}</h1><p class="muted">Enter the resident's basic details.</p></div></div>
+<form method="post" class="panel form-panel">{% csrf_token %}
+{% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+{% if form.non_field_errors %}<div class="error">{{ form.non_field_errors }}</div>{% endif %}
+<div class="form-actions"><button class="button" type="submit">Save member</button><a class="cancel" href="{% url 'members:member_list' %}">Cancel</a></div>
+</form>
+{% endblock %}

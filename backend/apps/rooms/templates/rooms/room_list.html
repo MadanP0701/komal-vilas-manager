@@ -1,0 +1,9 @@
+{% extends "rooms/base.html" %}
+{% block content %}
+<div class="heading"><div><p class="eyebrow">PROPERTY STRUCTURE</p><h1>Rooms</h1><p class="muted">Rooms organised by floor and branch.</p></div><a class="button" href="{% url 'rooms:room_add' %}">＋ Add room</a></div>
+<div class="panel"><table><thead><tr><th>Branch</th><th>Floor</th><th>Room</th><th>Capacity</th><th>Status</th></tr></thead><tbody>
+{% for room in rooms %}<tr><td>{{ room.floor.branch.name }}</td><td>{{ room.floor.name|default:room.floor.floor_number }}</td><td>{{ room.room_number }}</td><td>{{ room.capacity }} beds</td><td>{% if room.is_active %}Active{% else %}Inactive{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="empty">No rooms added yet.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="actions"><a class="text-link" href="{% url 'rooms:bed_list' %}">Manage beds →</a></div>
+{% endblock %}

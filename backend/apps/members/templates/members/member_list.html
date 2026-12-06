@@ -1,0 +1,8 @@
+{% extends "members/base.html" %}
+{% block content %}
+<div class="heading"><div><p class="eyebrow">RESIDENT MANAGEMENT</p><h1>Members</h1><p class="muted">Resident records for Komal Vilas.</p></div><a class="button" href="{% url 'members:member_add' %}">＋ Add member</a></div>
+<div class="panel"><table><thead><tr><th>NAME</th><th>PHONE</th><th>JOINING DATE</th><th>STATUS</th></tr></thead><tbody>
+{% for member in members %}<tr><td><strong>{{ member.full_name }}</strong></td><td>{{ member.phone_number }}</td><td>{{ member.date_of_joining|date:"d M Y" }}</td><td>{% if member.is_active %}<span class="status">Active</span>{% else %}Inactive{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="empty">No members added yet.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

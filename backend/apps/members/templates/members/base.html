@@ -1,0 +1,14 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Komal Vilas | {{ page_title|default:"Members" }}</title>
+  <link rel="stylesheet" href="{% static 'members/management.css' %}">
+</head>
+<body>
+<header class="top"><a class="brand" href="/">Komal Vilas</a><nav><a href="/branches/">Branches</a><a href="/rooms/">Rooms</a><a href="{% url 'members:member_list' %}">Members</a></nav></header>
+<main class="wrap">{% block content %}{% endblock %}</main>
+</body>
+</html>

@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.db import transaction
+from django.db import transaction, models
 from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -116,19 +116,26 @@ def bed_add(request, room_pk):
 def bulk_rent(request):
     from datetime import date
     from decimal import Decimal, InvalidOperation
-    from django.contrib import messages
-    from django.db import transaction
-    from django.shortcuts import redirect
-    from .models import RoomFeeHistory
     from django.db.models import Prefetch
+    from apps.payments.models import MonthlyBill
+    from .models import RoomFeeHistory
+
     branch_id = request.GET.get("branch") or request.POST.get("branch") or ""
-    fee_records = RoomFeeHistory.objects.filter(effective_from__lte=timezone.localdate()).order_by("-effective_from", "-created_at")
-    rooms = Room.objects.filter(is_active=True, floor__branch__is_active=True).select_related("floor__branch").prefetch_related(Prefetch("fee_history", queryset=fee_records)).order_by("floor__branch__name", "floor__floor_number", "room_number")
+    fee_records = RoomFeeHistory.objects.filter(
+        effective_from__lte=timezone.localdate()
+    ).order_by("-effective_from", "-created_at")
+    rooms = Room.objects.filter(
+        is_active=True, floor__branch__is_active=True
+    ).select_related("floor__branch").prefetch_related(
+        Prefetch("fee_history", queryset=fee_records)
+    ).order_by("floor__branch__name", "floor__floor_number", "room_number")
     if branch_id.isdigit():
         rooms = rooms.filter(floor__branch_id=int(branch_id))
+
     for room in rooms:
-        room.current_rent = next(iter(room.fee_history.all()), None)
-        room.current_rent = room.current_rent.monthly_fee if room.current_rent else None
+        latest_fee = next(iter(room.fee_history.all()), None)
+        room.current_rent = latest_fee.monthly_fee if latest_fee else None
+
     if request.method == "POST":
         ids = request.POST.getlist("rooms")
         try:
@@ -137,11 +144,76 @@ def bulk_rent(request):
             selected = list(rooms.filter(pk__in=ids))
             if amount <= 0 or not selected:
                 raise ValueError("Select at least one room and enter a rent greater than zero.")
+            if effective < date(2000, 1, 1):
+                raise ValueError("Choose a valid effective date.")
+
+            today = timezone.localdate()
+            current_month = today.replace(day=1)
+            billed_count = 0
+            skipped_existing = 0
+            total_billed = Decimal("0.00")
+
             with transaction.atomic():
                 for room in selected:
-                    RoomFeeHistory.objects.create(room=room, monthly_fee=amount, effective_from=effective)
-            messages.success(request, f"₹{amount:,.2f} monthly rent applied to {len(selected)} room(s) from {effective:%d %b %Y}.")
+                    RoomFeeHistory.objects.create(
+                        room=room, monthly_fee=amount, effective_from=effective
+                    )
+
+                # Business rule confirmed by the owner: rent is charged per tenant,
+                # not divided across occupants sharing a room.
+                # Applying a rent effective today/past immediately creates this
+                # month's full bill for each active tenant in each selected room.
+                if effective <= today:
+                    from .models import RoomAllocation
+                    active_allocations = RoomAllocation.objects.filter(
+                        bed__room__in=selected,
+                        date_from__lte=today,
+                    ).filter(
+                        models.Q(date_to__isnull=True) | models.Q(date_to__gte=today)
+                    ).select_related("member", "bed__room").order_by("member_id", "id")
+
+                    seen_members = set()
+                    for allocation in active_allocations:
+                        if allocation.member_id in seen_members:
+                            continue
+                        seen_members.add(allocation.member_id)
+                        bill, created = MonthlyBill.objects.get_or_create(
+                            member=allocation.member,
+                            billing_month=current_month,
+                            defaults={
+                                "room": allocation.bed.room,
+                                "amount_due": amount,
+                            },
+                        )
+                        if created:
+                            billed_count += 1
+                            total_billed += amount
+                        else:
+                            # Never overwrite an existing bill or any payment tied to it.
+                            skipped_existing += 1
+
+            summary = (
+                f"Rent applied to {len(selected)} room(s). "
+                f"{billed_count} tenant bill(s) generated for {current_month:%B %Y} "
+                f"(₹{total_billed:,.2f})."
+            )
+            if effective > today:
+                summary = f"Rent scheduled for {effective:%d %b %Y}; no bills generated yet."
+            elif skipped_existing:
+                summary += f" {skipped_existing} existing bill(s) were left unchanged."
+            messages.success(request, summary)
+            if effective <= today and billed_count == 0:
+                messages.warning(
+                    request,
+                    "No new bills were generated. Check that selected rooms have active tenants "
+                    "and that this month's bills do not already exist."
+                )
             return redirect(f"/rooms/pricing/bulk/?branch={branch_id}" if branch_id else "rooms:bulk_rent")
         except (ValueError, InvalidOperation) as exc:
             messages.error(request, str(exc) or "Enter a valid rent and effective date.")
-    return render(request, "rooms/bulk_rent.html", {"rooms": rooms, "today": timezone.localdate(), "branch_id": branch_id})
+
+    return render(request, "rooms/bulk_rent.html", {
+        "rooms": rooms,
+        "today": timezone.localdate(),
+        "branch_id": branch_id,
+    })

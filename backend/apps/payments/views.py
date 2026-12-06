@@ -223,8 +223,11 @@ def generate_monthly_bills(request):
             if MonthlyBill.objects.filter(member=allocation.member, billing_month=month_start).exists():
                 skipped += 1
                 continue
+            # Use the latest rent that became effective during or before the
+            # billing month. This supports future-dated rent set mid-month;
+            # this version bills a full monthly amount (no automatic proration).
             fee = RoomFeeHistory.objects.filter(
-                room=allocation.bed.room, effective_from__lte=month_start
+                room=allocation.bed.room, effective_from__lte=month_end
             ).order_by("-effective_from", "-created_at").first()
             if not fee:
                 skipped += 1

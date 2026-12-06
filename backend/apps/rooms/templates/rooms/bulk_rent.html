@@ -2,14 +2,14 @@
 {% block title %}Room pricing | Komal Vilas{% endblock %}
 {% block breadcrumb %}Room pricing{% endblock %}
 {% block content %}
-<div class="page-head"><div><div class="eyebrow">BRANCH OPERATIONS</div><h1>Set room rent</h1><p class="muted">Select multiple rooms in this branch and apply one monthly rent.</p></div></div>
+<div class="page-head"><div><div class="eyebrow">BRANCH OPERATIONS</div><h1>Set room rent</h1><p class="muted">Select multiple rooms and set the monthly rent charged to EACH tenant occupying those rooms.</p></div></div>
 <form method="post" class="pricing-panel">{% csrf_token %}{% if branch_id %}<input type="hidden" name="branch" value="{{ branch_id }}">{% endif %}
   <div class="pricing-head"><div><h2>Choose rooms</h2><p>Current rent is shown beside each room.</p></div><label class="select-all"><input type="checkbox" id="select-all"> Select all</label></div>
   <div class="pricing-room-grid">
   {% for room in rooms %}<label class="pricing-room"><input type="checkbox" name="rooms" value="{{ room.pk }}"><span><strong>{{ room.floor.branch.name }} · Room {{ room.room_number }}</strong><small>Floor {{ room.floor.floor_number }} · {{ room.capacity }} beds · {% if room.current_rent %}₹{{ room.current_rent }} / month{% else %}Rent not set{% endif %}</small></span></label>{% empty %}<p>No active rooms found. Add rooms under Branches first.</p>{% endfor %}
   </div>
-  <div class="pricing-fields"><label>Monthly rent (₹)<input type="number" name="monthly_fee" min="0.01" step="0.01" required></label><label>Effective from<input type="date" name="effective_from" value="{{ today|date:'Y-m-d' }}" required></label></div>
-  <p class="helper-text">This adds a dated price record. Earlier bills and rent history remain unchanged.</p><button class="btn" type="submit">Apply rent to selected rooms</button>
+  <div class="pricing-fields"><label>Monthly rent per tenant (₹)<input type="number" name="monthly_fee" min="0.01" step="0.01" required></label><label>Effective from<input type="date" name="effective_from" value="{{ today|date:'Y-m-d' }}" required></label></div>
+  <p class="helper-text">Each active tenant in a selected room is charged the full amount (rent is not split between occupants). If the effective date is today or earlier, this month’s bill is generated immediately. Future-dated rent is saved for later billing. Existing bills and payments are never overwritten.</p><button class="btn" type="submit">Apply rent to selected rooms</button>
 </form>
 <script>document.getElementById('select-all')?.addEventListener('change',e=>document.querySelectorAll('input[name="rooms"]').forEach(x=>x.checked=e.target.checked));</script>
 {% endblock %}

@@ -53,3 +53,27 @@ A Django-based property/PG management workspace with branches, rooms, members, b
 - **Reusable selections:** Existing branches and expense categories remain shared database selections in their respective forms, rather than requiring duplicate text entry.
 
 Run database migrations after updating: `python manage.py migrate` from the `backend` directory.
+
+## Bulk rent billing rule (December 2026 update)
+
+Room pricing is stored as a dated rent history. The configured monthly amount is
+charged **per active tenant**, not divided among occupants sharing a room.
+When a rent change is applied with an effective date on or before today, the
+application creates the current month's bill for each active tenant in the
+selected rooms. A future effective date is saved and will be used when that
+billing month is generated. Existing bills are not overwritten, and payment
+allocations remain attached to their original bills. This version does not
+prorate rent for partial months; the full monthly amount is billed.
+
+## Data reliability and deployment
+
+The default development database is a local SQLite file at
+`backend/db.sqlite3`. It persists between restarts, but it is not automatically
+backed up or synchronized to another device. Keep dated backups outside the
+project folder (preferably encrypted and on a separate drive/cloud backup),
+verify restores periodically, and do not rely on a single OneDrive-synced live
+SQLite file for simultaneous multi-user access. Before remote/multi-user
+production use, configure PostgreSQL, production secrets, `DEBUG=False`, HTTPS,
+restricted staff permissions, and tested automated backups. Financial records
+should be reconciled against bank/UPI statements; this application is not a
+substitute for a professionally reviewed accounting system.

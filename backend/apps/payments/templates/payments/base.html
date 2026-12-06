@@ -24,7 +24,7 @@
     <a class="nav {% if '/rooms/' in request.path or '/floors/' in request.path %}active{% endif %}" href="/branches/"><span>▦</span> Rooms &amp; Beds</a>
     <a class="nav {% if '/members/' in request.path %}active{% endif %}" href="/members/"><span>♙</span> Members</a>
     <a class="nav {% if '/payments/' in request.path %}active{% endif %}" href="/payments/"><span>₹</span> Payments</a>
-    <span class="nav disabled" title="Expense management is not implemented yet"><span>↗</span> Expenses <small>SOON</small></span>
+    <a class="nav {% if '/expenses/' in request.path %}active{% endif %}" href="/expenses/"><span>↗</span> Expenses</a>
     <div class="side-label second">MANAGEMENT</div>
     <span class="nav disabled" title="Reports are not implemented yet"><span>▤</span> Reports <small>SOON</small></span>
     <span class="nav disabled" title="Settings are not implemented yet"><span>⚙</span> Settings <small>SOON</small></span>

@@ -1,0 +1,20 @@
+KOMAL VILAS — EXPENSE MANAGEMENT
+
+1. Back up your project folder.
+2. Extract this ZIP into the project root: komal-vilas.
+3. Allow folders to merge and files to replace.
+4. The supplied project_config/urls.py preserves existing routes and adds expenses.
+5. Run from backend:
+   python manage.py check
+   python manage.py runserver
+
+Pages:
+- /expenses/               Expense register and totals
+- /expenses/add/           Record an expense
+- /expenses/categories/    View categories
+- /expenses/categories/add/ Add category
+
+Uses the existing Expense and ExpenseCategory model fields. No migrations required.
+Branch expenses require a branch. Shared expenses must have no branch and are recorded once centrally.
+Branch and shared totals are shown separately and together.
+This first version does not include edit/delete for financial records.

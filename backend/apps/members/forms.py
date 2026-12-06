@@ -28,6 +28,7 @@ class RoomAllocationForm(forms.ModelForm):
     class Meta:
         model = RoomAllocation
         fields = ["member", "bed", "date_from"]
+        labels = {"member": "Person name", "bed": "Room / available place"}
         widgets = {
             "member": forms.Select(attrs={"class": "form-control"}),
             "bed": forms.Select(attrs={"class": "form-control"}),
@@ -36,17 +37,25 @@ class RoomAllocationForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["member"].queryset = Member.objects.filter(is_active=True).order_by("full_name")
-        self.fields["bed"].queryset = Bed.objects.filter(is_active=True).select_related(
-            "room__floor__branch"
-        ).order_by("room__floor__branch__name", "room__floor__floor_number", "room__room_number", "bed_number")
+        self.fields["member"].queryset = Member.objects.filter(
+            is_active=True
+        ).order_by("full_name")
+        self.fields["bed"].queryset = Bed.objects.filter(
+            is_active=True
+        ).select_related("room__floor__branch").order_by(
+            "room__floor__branch__name",
+            "room__floor__floor_number",
+            "room__room_number",
+            "id",
+        )
         self.fields["bed"].label_from_instance = lambda bed: (
-            f"{bed.room.floor.branch.name} · Floor {bed.room.floor.floor_number} · "
-            f"Room {bed.room.room_number} · Bed {bed.bed_number}"
+            f"{bed.room.floor.branch.name} · "
+            f"Floor {bed.room.floor.floor_number} · "
+            f"Room {bed.room.room_number} · Available place"
         )
 
     def clean_bed(self):
         bed = self.cleaned_data["bed"]
         if bed.allocations.filter(date_to__isnull=True).exists():
-            raise forms.ValidationError("This bed already has an active allocation.")
+            raise forms.ValidationError("This room place is already occupied.")
         return bed

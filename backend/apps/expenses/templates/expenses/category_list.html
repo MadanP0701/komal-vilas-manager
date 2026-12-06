@@ -1,0 +1,10 @@
+{% extends "branches/base.html" %}
+{% block title %}Expense categories | Komal Vilas{% endblock %}
+{% block breadcrumb %}Expense categories{% endblock %}
+{% block content %}
+<div class="heading"><div><small>SETUP</small><h1>Expense categories</h1><p class="muted">Organise spending with reusable categories.</p></div><a class="btn" href="{% url 'expenses:category_add' %}">＋ Add category</a></div>
+<div class="panel" style="overflow:auto"><table><thead><tr><th>CATEGORY</th><th>DESCRIPTION</th><th>STATUS</th></tr></thead><tbody>
+{% for category in categories %}<tr><td><strong>{{ category.name }}</strong></td><td>{{ category.description|default:"—" }}</td><td>{% if category.is_active %}Active{% else %}Inactive{% endif %}</td></tr>
+{% empty %}<tr><td colspan="3" class="empty">No categories yet. Add categories such as maintenance, supplies or utilities.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

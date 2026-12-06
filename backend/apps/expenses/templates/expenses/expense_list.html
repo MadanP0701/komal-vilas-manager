@@ -1,0 +1,17 @@
+{% extends "branches/base.html" %}
+{% block title %}Expenses | Komal Vilas{% endblock %}
+{% block breadcrumb %}Expenses{% endblock %}
+{% block content %}
+<div class="heading"><div><small>FINANCIAL MANAGEMENT</small><h1>Expenses</h1><p class="muted">Track branch spending and central shared-business expenses separately.</p></div><a class="btn" href="{% url 'expenses:expense_add' %}">＋ Record expense</a></div>
+<div class="cards" style="margin-bottom:18px">
+<div class="card"><small>TOTAL EXPENSES</small><h2>₹{{ all_total|floatformat:2 }}</h2><p>Branch + shared expenses</p></div>
+<div class="card"><small>BRANCH EXPENSES</small><h2>₹{{ branch_total|floatformat:2 }}</h2><p>Assigned to individual branches</p></div>
+<div class="card"><small>SHARED EXPENSES</small><h2>₹{{ shared_total|floatformat:2 }}</h2><p>Recorded centrally, not split across branches</p></div>
+</div>
+<div class="heading"><div><h2>Expense register</h2><p class="muted">Newest entries first.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="{% url 'expenses:category_list' %}">Manage categories</a><a class="btn" href="{% url 'expenses:expense_list' %}">All types</a></div></div>
+<div class="panel" style="margin-bottom:14px"><form method="get" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><label style="min-width:200px">Expense type<select name="type"><option value="">All expenses</option><option value="branch" {% if selected_type == "branch" %}selected{% endif %}>Branch expenses</option><option value="shared" {% if selected_type == "shared" %}selected{% endif %}>Shared expenses</option></select></label><button class="btn" type="submit">Filter</button></form></div>
+<div class="panel" style="overflow:auto"><table><thead><tr><th>DATE</th><th>TYPE</th><th>BRANCH</th><th>CATEGORY</th><th>DESCRIPTION</th><th>METHOD</th><th>AMOUNT</th></tr></thead><tbody>
+{% for expense in expenses %}<tr><td>{{ expense.expense_date|date:"d M Y" }}</td><td>{{ expense.get_expense_type_display }}</td><td>{% if expense.branch %}{{ expense.branch.name }}{% else %}—{% endif %}</td><td>{{ expense.category.name }}</td><td>{{ expense.description|truncatechars:65 }}</td><td>{{ expense.get_payment_method_display }}</td><td><strong>₹{{ expense.amount|floatformat:2 }}</strong></td></tr>
+{% empty %}<tr><td colspan="7" class="empty">No expenses recorded yet. Record the first expense to start your register.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

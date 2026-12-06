@@ -1,4 +1,36 @@
-{% extends "branches/base.html" %}{% block content %}
-<p class="crumb"><a href="{% url 'branches:branch_list' %}">Branches</a> / <a href="{% url 'branches:branch_detail' room.floor.branch.pk %}">{{ room.floor.branch.name }}</a> / <a href="{% url 'branches:floor_detail' room.floor.pk %}">{{ room.floor.name|default:room.floor.floor_number }}</a> / Room {{ room.room_number }}</p>
-<div class="heading"><div><small>ROOM · {{ room.floor.branch.name }}</small><h1>Room {{ room.room_number }}</h1><p>{{ beds|length }} of {{ room.capacity }} beds created</p></div><a class="btn" href="{% url 'rooms:bed_add' room.pk %}">＋ Add bed</a></div>
-<div class="cards">{% for bed in beds %}<div class="card"><small>BED</small><h2>{{ bed.bed_number }}</h2><p>{% if bed.is_active %}Active{% else %}Inactive{% endif %}</p></div>{% empty %}<div class="empty">No beds yet. Add beds to this room.</div>{% endfor %}</div>{% endblock %}
+{% extends "branches/base.html" %}
+{% block content %}
+<div class="heading">
+  <div>
+    <small>ROOM · {{ room.floor.branch.name }}</small>
+    <h1>Room {{ room.room_number }}</h1>
+    <p>{{ occupied_count }} of {{ room.capacity }} people currently assigned</p>
+  </div>
+  <a class="btn" href="{% url 'members:allocation_add' %}">＋ Assign person</a>
+</div>
+
+<div class="cards">
+  {% for slot in slot_rows %}
+    <article class="card">
+      <small>OCCUPANT {{ forloop.counter }}</small>
+      {% if slot.member %}
+        <h2>{{ slot.member.full_name }}</h2>
+        <p>{{ slot.member.phone_number }}</p>
+        <a href="{% url 'members:member_list' %}">View members</a>
+      {% else %}
+        <h2>Available</h2>
+        <p>No person assigned</p>
+        <a href="{% url 'members:allocation_add' %}">Assign a person →</a>
+      {% endif %}
+    </article>
+  {% empty %}
+    <div class="empty">No occupant places are configured for this room.</div>
+  {% endfor %}
+</div>
+
+<div class="panel" style="margin-top:20px">
+  <h2>Room occupancy</h2>
+  <p>{{ occupied_count }} occupied · {{ room.capacity|add:"-1" }} maximum capacity (see count above for exact availability)</p>
+  <a class="btn" href="{% url 'members:allocation_list' %}">Manage assignments</a>
+</div>
+{% endblock %}

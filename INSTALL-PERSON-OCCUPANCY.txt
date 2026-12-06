@@ -1,0 +1,23 @@
+KOMAL VILAS — ROOM OCCUPANCY CHANGE
+
+This changes the user-facing workflow from numbered beds to people occupying room capacity places.
+
+HOW IT WORKS
+- Room capacity 3 creates 3 internal occupancy places automatically.
+- The interface does not show bed numbers.
+- Each place displays the assigned person's Member name, or Available.
+- Assignments use the existing Member record and RoomAllocation history.
+- To change who occupies a place, end the existing stay and assign the correct person.
+- No database model fields are removed, so existing bed/allocation records remain intact.
+
+INSTALL
+1. Back up your project.
+2. Extract into the project root (komal-vilas), replacing the listed files.
+3. Run from backend:
+   python manage.py check
+   python manage.py runserver
+
+NO MIGRATIONS REQUIRED.
+
+NOTE
+This preserves the existing internal Bed records as capacity slots so existing room allocation history is not destroyed. Their numbers are no longer presented as business-facing bed numbers.

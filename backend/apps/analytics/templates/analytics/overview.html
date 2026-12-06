@@ -1,0 +1,34 @@
+{% extends "branches/base.html" %}
+{% load static %}
+{% block title %}Overview | Komal Vilas{% endblock %}
+{% block breadcrumb %}Overview{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'analytics/dashboard.css' %}">{% endblock %}
+{% block content %}
+<div class="analytics-heading overview-heading">
+  <div>
+    <div class="eyebrow">KOMAL VILAS WORKSPACE</div>
+    <h1>Overview</h1>
+    <p class="muted">Your property operations at a glance.</p>
+  </div>
+  <a class="btn" href="{% url 'analytics:dashboard' %}">View reports <span aria-hidden="true">→</span></a>
+</div>
+<section class="analytics-kpis overview-kpis">
+  <article class="analytics-kpi"><span>ACTIVE BRANCHES</span><strong>{{ active_branches }}</strong><small>Properties in operation</small></article>
+  <article class="analytics-kpi"><span>ACTIVE MEMBERS</span><strong>{{ active_members }}</strong><small>Currently active member records</small></article>
+  <article class="analytics-kpi"><span>ACTIVE ROOMS</span><strong>{{ active_rooms }}</strong><small>Across active branches</small></article>
+  <article class="analytics-kpi"><span>OCCUPIED PLACES</span><strong>{{ occupied_places }}</strong><small>Current active allocations</small></article>
+  <article class="analytics-kpi"><span>AVAILABLE PLACES</span><strong>{{ available_places }}</strong><small>Based on configured room capacity</small></article>
+  <article class="analytics-kpi"><span>OCCUPANCY</span><strong>{{ occupancy }}%</strong><small>{{ occupied_places }} occupied of {{ total_capacity }} total places</small></article>
+</section>
+<section class="analytics-panel overview-actions">
+  <div class="analytics-panel-head"><div><h2>Workspace</h2><p>Jump directly to the area you want to manage.</p></div></div>
+  <div class="overview-links">
+    <a href="{% url 'branches:branch_list' %}"><span class="overview-link-icon">⌂</span><span><strong>Branches &amp; floors</strong><small>Manage properties and their floors</small></span><b>→</b></a>
+    <a href="{% url 'branches:branch_list' %}"><span class="overview-link-icon">▦</span><span><strong>Rooms &amp; occupancy</strong><small>View rooms, capacity and availability</small></span><b>→</b></a>
+    <a href="{% url 'members:member_list' %}"><span class="overview-link-icon">♙</span><span><strong>Members</strong><small>Manage member records and allocations</small></span><b>→</b></a>
+    <a href="{% url 'payments:bill_list' %}"><span class="overview-link-icon">₹</span><span><strong>Payments</strong><small>Review bills, collections and dues</small></span><b>→</b></a>
+    <a href="{% url 'expenses:expense_list' %}"><span class="overview-link-icon">↗</span><span><strong>Expenses</strong><small>Review branch and shared expenses</small></span><b>→</b></a>
+    <a href="{% url 'analytics:dashboard' %}"><span class="overview-link-icon">▤</span><span><strong>Reports &amp; analytics</strong><small>Explore financial and occupancy performance</small></span><b>→</b></a>
+  </div>
+</section>
+{% endblock %}

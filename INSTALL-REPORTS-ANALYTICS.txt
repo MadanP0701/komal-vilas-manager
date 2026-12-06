@@ -1,0 +1,27 @@
+KOMAL VILAS — LIVE REPORTS & ANALYTICS
+
+Install:
+1. Back up your current project folder.
+2. Extract this ZIP into the project root: the folder backend/ should merge with your existing backend/.
+3. Replace backend/apps/analytics/views.py and backend/apps/analytics/templates/analytics/dashboard.html when prompted.
+4. No models or migrations are changed.
+5. From the backend folder, run:
+   python manage.py check
+   python manage.py runserver
+
+Open http://127.0.0.1:8000/
+
+What this adds:
+- Live billed rent, collected rent, outstanding dues and expenses from the database.
+- Branch filter and date-range filter.
+- Monthly collections-versus-expenses chart.
+- Branch occupancy comparison, active members, occupied and vacant places.
+- Operating snapshot calculated as collected payments minus recorded expenses.
+
+Calculation notes:
+- All-branch collections use Payment.amount.
+- Single-branch collections use allocated payments associated with members currently allocated to that branch.
+- Outstanding dues are bill amounts minus all recorded allocations for bills in the selected billing-month range.
+- Shared expenses are shown separately and included in all-branch expenses, but excluded when a single branch is selected.
+- Occupancy is current occupancy; it is not historical occupancy for the selected financial dates.
+- This is an operational dashboard, not audited accounting profit.

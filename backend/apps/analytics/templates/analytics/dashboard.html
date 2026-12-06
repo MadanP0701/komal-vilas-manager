@@ -1,110 +1,111 @@
+{% extends "branches/base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Komal Vilas | Dashboard</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'analytics/dashboard.css' %}">
-  <style>
-    .nav.disabled { opacity:.48; cursor:not-allowed; }
-    .disabled-action { opacity:.5; cursor:not-allowed; }
-    button:disabled { opacity:.55; cursor:not-allowed; }
-  </style>
-</head>
-<body>
-<div class="app-shell">
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-mark">KV</div>
-      <div><div class="brand-name">Komal Vilas</div><div class="brand-sub">PROPERTY MANAGEMENT</div></div>
-    </div>
-    <div class="side-label">WORKSPACE</div>
-    <a class="nav active" href="/"><span>▦</span> Overview</a>
-    <a class="nav" href="/branches/"><span>⌂</span> Branches</a>
-    <a class="nav" href="/members/"><span>♙</span> Members</a>
-    <a class="nav" href="/payments/"><span>₹</span> Payments</a>
-    <span class="nav disabled" aria-disabled="true" title="Expense management is coming next"><span>↗</span> Expenses · coming soon</span>
-    <div class="side-label second">MANAGEMENT</div>
-    <span class="nav disabled" aria-disabled="true" title="Reports will be connected after analytics is built"><span>▤</span> Reports · coming soon</span>
-    <span class="nav disabled" aria-disabled="true" title="Settings will be added later"><span>⚙</span> Settings · coming soon</span>
-    <div class="sidebar-bottom"><div class="avatar">M</div><div><strong>Manager</strong><small>Komal Vilas</small></div><span class="dots">•••</span></div>
-  </aside>
-
-  <main class="main">
-    <header class="topbar">
-      <div class="crumb">Workspace <span>/</span> <strong>Overview</strong></div>
-      <div class="top-actions"><span class="status-dot"></span><span class="live-label">All systems normal</span><button class="icon-btn" type="button" disabled title="Search will be added later">⌕</button><div class="avatar small">M</div></div>
-    </header>
-
-    <section class="page-heading">
-      <div><div class="eyebrow">SUNDAY, 6 DECEMBER 2026</div><h1>Good evening.</h1><p>Here’s what’s happening across your properties.</p></div>
-      <div class="heading-actions"><button class="outline-btn" type="button" disabled title="Report export will be added with Reports">↓ Export report</button><a class="gold-btn" href="/payments/payments/add/">＋ Add transaction</a></div>
-    </section>
-
-    {% if demo_mode %}<div class="demo-note"><span>i</span> Preview dashboard — figures are sample data. We’ll connect your actual records next.</div>{% endif %}
-
-    <section class="filters">
-      <div class="filter-title">PERFORMANCE</div>
-      <button class="filter active" type="button" disabled title="Date filters will be connected with live analytics">This month⌄</button><button class="filter" type="button" disabled title="Branch filters will be connected with live analytics">All branches⌄</button>
-      <div class="filter-spacer"></div><span class="updated">Last updated just now</span>
-    </section>
-
-    <section class="metric-grid">
-      {% for metric in metrics %}
-      <article class="metric-card">
-        <div class="metric-top"><span>{{ metric.label }}</span><span class="metric-icon">{% if forloop.counter == 1 %}♙{% elif forloop.counter == 2 %}⌂{% elif forloop.counter == 3 %}₹{% else %}◷{% endif %}</span></div>
-        <div class="metric-value">{{ metric.value }}</div>
-        <div class="metric-foot"><span class="positive">{{ metric.change }}</span><span>{{ metric.note }}</span></div>
-      </article>
-      {% endfor %}
-    </section>
-
-    <section class="content-grid">
-      <article class="panel collection-panel">
-        <div class="panel-heading"><div><h2>Collection overview</h2><p>Monthly rent collected · last 6 months</p></div><button class="more" type="button" disabled>•••</button></div>
-        <div class="chart-legend"><span><i></i> Collected rent</span><strong>₹18.6L <small>this month</small></strong></div>
-        <div class="bar-chart">
-          {% for month, height in monthly_collection %}
-          <div class="bar-column"><div class="bar-value" style="height:{{ height }}%"><span> </span></div><label>{{ month }}</label></div>
-          {% endfor %}
-        </div>
-        <div class="chart-foot"><span>Collection trend is illustrative</span><span class="trend">↗ 6.2% vs previous month</span></div>
-      </article>
-
-      <article class="panel occupancy-panel">
-        <div class="panel-heading"><div><h2>Branch occupancy</h2><p>Occupied beds across branches</p></div><button class="more" type="button" disabled>•••</button></div>
-        <div class="occupancy-total"><strong>81.4%</strong><span>overall occupancy</span></div>
-        <div class="branch-list">
-          {% for branch in branches %}
-          <div class="branch-row"><div class="branch-info"><strong>{{ branch.name }}</strong><span>{{ branch.occupied }}/{{ branch.total }} beds</span></div><div class="progress"><span style="width:{% widthratio branch.occupied branch.total 100 %}%"></span></div></div>
-          {% endfor %}
-        </div>
-      </article>
-    </section>
-
-    <section class="bottom-grid">
-      <article class="panel snapshot-panel"><div class="panel-heading"><div><h2>Financial snapshot</h2><p>Current month · all branches</p></div><a href="/payments/">View details →</a></div>
-        <div class="snapshot-row"><span>Rent billed</span><strong>₹21.0L</strong></div>
-        <div class="snapshot-row"><span>Rent collected</span><strong>₹18.6L</strong></div>
-        <div class="snapshot-row"><span>Branch expenses</span><strong>₹5.2L</strong></div>
-        <div class="snapshot-row"><span>Shared expenses</span><strong>₹0.8L</strong></div>
-        <div class="snapshot-total"><span>Operating surplus*</span><strong>₹12.6L</strong></div>
-        <small class="footnote">*Illustrative calculation based on sample figures.</small>
-      </article>
-      <article class="panel activity-panel"><div class="panel-heading"><div><h2>Quick actions</h2><p>Common tasks</p></div></div>
-        <div class="action-list">
-          <a href="/members/add/"><span class="action-symbol">＋</span><span><strong>Add a member</strong><small>Register a new resident</small></span><b>→</b></a>
-          <a href="/payments/payments/add/"><span class="action-symbol">₹</span><span><strong>Record payment</strong><small>Update rent collection</small></span><b>→</b></a>
-          <span class="disabled-action" title="Expense management is coming next"><span class="action-symbol">↗</span><span><strong>Add an expense</strong><small>Coming soon</small></span></span>
-        </div>
-      </article>
-    </section>
-    <footer>* Dashboard figures are currently sample data. Branches, members and payments open their existing management pages. Expenses, reports and settings will be connected as those modules are built.</footer>
-  </main>
+{% block title %}Reports & Analytics | Komal Vilas{% endblock %}
+{% block breadcrumb %}Reports &amp; Analytics{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'analytics/dashboard.css' %}">{% endblock %}
+{% block content %}
+<div class="analytics-heading">
+  <div>
+    <div class="eyebrow">BUSINESS INTELLIGENCE</div>
+    <h1>Reports &amp; Analytics</h1>
+    <p class="muted">A live view of collections, expenses and property occupancy.</p>
+  </div>
+  <a class="btn" href="{% url 'expenses:expense_add' %}">＋ Record expense</a>
 </div>
-</body>
-</html>
+
+<form class="analytics-filters" method="get">
+  <label>Month
+    <input type="month" name="month" value="{{ month_value }}">
+  </label>
+  <label>Branch
+    <select name="branch">
+      <option value="">All branches</option>
+      {% for item in branches %}
+        <option value="{{ item.pk }}" {% if selected_branch == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn" type="submit">Apply filters</button>
+  <a class="filter-reset" href="{% url 'analytics:dashboard' %}">Reset</a>
+  <span class="filter-caption">{{ month_label }} · {{ selected_branch_name }}</span>
+</form>
+
+<section class="analytics-kpis">
+  <article class="analytics-kpi"><span>RENT BILLED</span><strong>₹{{ billed_total|floatformat:2 }}</strong><small>For {{ month_label }}</small></article>
+  <article class="analytics-kpi"><span>RENT COLLECTED</span><strong>₹{{ collected_total|floatformat:2 }}</strong><small>{{ collection_rate }}% of billed amount</small></article>
+  <article class="analytics-kpi"><span>OUTSTANDING DUES</span><strong>₹{{ outstanding_total|floatformat:2 }}</strong><small>Unpaid balance for selected month</small></article>
+  <article class="analytics-kpi"><span>TOTAL EXPENSES</span><strong>₹{{ total_expenses|floatformat:2 }}</strong><small>Branch + shared expenses</small></article>
+  <article class="analytics-kpi"><span>OPERATING SURPLUS*</span><strong>₹{{ operating_surplus|floatformat:2 }}</strong><small>Collections less recorded expenses</small></article>
+  <article class="analytics-kpi"><span>OCCUPANCY</span><strong>{{ occupancy_rate }}%</strong><small>{{ occupied }} occupied / {{ capacity }} capacity</small></article>
+</section>
+
+<div class="analytics-grid">
+  <section class="analytics-panel">
+    <div class="analytics-panel-head"><div><h2>Collection &amp; expense trend</h2><p>Last six months · amounts in ₹</p></div></div>
+    <div class="trend-legend"><span><i class="legend-collected"></i> Collections</span><span><i class="legend-expenses"></i> Expenses</span></div>
+    <div class="trend-list">
+      {% for row in trend_rows %}
+      <div class="trend-row">
+        <div class="trend-month">{{ row.label }}</div>
+        <div class="trend-bars">
+          <div class="trend-track"><span class="trend-fill collected" style="width:{{ row.collected_width }}%"></span></div>
+          <div class="trend-track"><span class="trend-fill expenses" style="width:{{ row.expenses_width }}%"></span></div>
+        </div>
+        <div class="trend-values"><span>₹{{ row.collected|floatformat:0 }}</span><span>₹{{ row.expenses|floatformat:0 }}</span></div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="analytics-panel occupancy-summary">
+    <div class="analytics-panel-head"><div><h2>Occupancy summary</h2><p>Current active allocations</p></div></div>
+    <div class="occupancy-number">{{ occupancy_rate }}<small>%</small></div>
+    <div class="occupancy-track"><span style="width:{{ occupancy_rate }}%"></span></div>
+    <div class="occupancy-stats">
+      <div><strong>{{ occupied }}</strong><span>Occupied</span></div>
+      <div><strong>{{ available }}</strong><span>Available</span></div>
+      <div><strong>{{ capacity }}</strong><span>Total capacity</span></div>
+    </div>
+    <p class="analytics-note">Capacity comes from each room's configured capacity. Occupancy counts active room allocations.</p>
+  </section>
+</div>
+
+<section class="analytics-panel branch-panel">
+  <div class="analytics-panel-head"><div><h2>Branch performance</h2><p>Current occupancy and selected-month branch expenses</p></div></div>
+  {% if branch_rows %}
+  <div class="table-wrap">
+    <table class="analytics-table">
+      <thead><tr><th>Branch</th><th>Occupancy</th><th>Occupied / capacity</th><th>Branch expenses</th></tr></thead>
+      <tbody>
+      {% for row in branch_rows %}
+        <tr>
+          <td><strong>{{ row.branch.name }}</strong></td>
+          <td><div class="mini-progress"><span style="width:{{ row.occupancy }}%"></span></div><small>{{ row.occupancy }}%</small></td>
+          <td>{{ row.occupied }} / {{ row.capacity }}</td>
+          <td>₹{{ row.expenses|floatformat:2 }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty">No active branches found.</div>
+  {% endif %}
+</section>
+
+<section class="analytics-bottom">
+  <div class="analytics-panel">
+    <h2>Expense breakdown</h2>
+    <div class="breakdown-row"><span>Branch expenses</span><strong>₹{{ branch_expense_total|floatformat:2 }}</strong></div>
+    <div class="breakdown-row"><span>Shared expenses</span><strong>₹{{ shared_expense_total|floatformat:2 }}</strong></div>
+    <div class="breakdown-row total"><span>Total expenses</span><strong>₹{{ total_expenses|floatformat:2 }}</strong></div>
+  </div>
+  <div class="analytics-panel">
+    <h2>Property snapshot</h2>
+    <div class="breakdown-row"><span>Active members</span><strong>{{ active_members }}</strong></div>
+    <div class="breakdown-row"><span>Occupied places</span><strong>{{ occupied }}</strong></div>
+    <div class="breakdown-row"><span>Available places</span><strong>{{ available }}</strong></div>
+  </div>
+</section>
+<p class="analytics-footnote">* Operating surplus is a management indicator calculated as rent collections less expenses recorded in this app. It is not statutory accounting profit. Branch-level rent attribution is not shown because the current data model does not preserve historical branch allocation on each bill.</p>
+{% endblock %}

@@ -2,6 +2,7 @@ from django.urls import reverse_lazy
 from django.views.generic import ListView, CreateView
 from django.shortcuts import redirect, render
 from django.contrib import messages
+from django.db import transaction
 from .models import Member
 from apps.rooms.models import RoomAllocation
 from .forms import MemberForm, RoomAllocationForm
@@ -34,8 +35,32 @@ class AllocationListView(ListView):
 def allocation_add(request):
     form = RoomAllocationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        allocation = form.save()
-        messages.success(request, f"Bed {allocation.bed.bed_number} assigned to {allocation.member.full_name}.")
+        with transaction.atomic():
+            phone = form.cleaned_data["phone_number"].strip()
+            member = Member.objects.filter(phone_number=phone).first()
+            if member and member.room_allocations.filter(date_to__isnull=True).exists():
+                form.add_error("phone_number", "This person already has an active room allocation.")
+                return render(request, "members/allocation_form.html", {"form": form})
+            if member is None:
+                member = Member.objects.create(
+                    full_name=form.cleaned_data["person_name"].strip(),
+                    phone_number=phone,
+                    date_of_joining=form.cleaned_data["date_from"],
+                    is_active=True,
+                )
+            else:
+                member.full_name = form.cleaned_data["person_name"].strip()
+                member.is_active = True
+                member.save(update_fields=["full_name", "is_active", "updated_at"])
+            allocation = RoomAllocation.objects.create(
+                member=member,
+                bed=form.cleaned_data["bed"],
+                date_from=form.cleaned_data["date_from"],
+            )
+        messages.success(
+            request,
+            f"{member.full_name} added and assigned to Room {allocation.bed.room.room_number}.",
+        )
         return redirect("members:allocation_list")
     return render(request, "members/allocation_form.html", {"form": form})
 
@@ -47,5 +72,5 @@ def allocation_end(request, pk):
     if request.method == "POST":
         allocation.date_to = timezone.localdate()
         allocation.save(update_fields=["date_to"])
-        messages.success(request, "Bed allocation ended.")
+        messages.success(request, "Room allocation ended.")
     return redirect("members:allocation_list")

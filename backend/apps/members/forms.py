@@ -1,10 +1,10 @@
 from django import forms
-from .models import Member
-from apps.rooms.models import RoomAllocation, Bed
+from apps.rooms.models import Bed, RoomAllocation
 
 
 class MemberForm(forms.ModelForm):
     class Meta:
+        from .models import Member
         model = Member
         fields = [
             "full_name", "phone_number", "alternate_phone", "email",
@@ -24,38 +24,54 @@ class MemberForm(forms.ModelForm):
                 field.widget.attrs["class"] = "form-control"
 
 
-class RoomAllocationForm(forms.ModelForm):
-    class Meta:
-        model = RoomAllocation
-        fields = ["member", "bed", "date_from"]
-        labels = {"member": "Person name", "bed": "Room / available place"}
-        widgets = {
-            "member": forms.Select(attrs={"class": "form-control"}),
-            "bed": forms.Select(attrs={"class": "form-control"}),
-            "date_from": forms.DateInput(attrs={"type": "date", "class": "form-control"}),
-        }
+class RoomAllocationForm(forms.Form):
+    person_name = forms.CharField(
+        label="Person name",
+        max_length=150,
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Type the person's full name",
+            "autocomplete": "name",
+            "autofocus": "autofocus",
+        }),
+    )
+    phone_number = forms.CharField(
+        label="Mobile number",
+        max_length=15,
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Enter mobile number",
+            "inputmode": "tel",
+        }),
+    )
+    bed = forms.ModelChoiceField(
+        label="Room",
+        queryset=Bed.objects.none(),
+        widget=forms.Select(attrs={"class": "form-control"}),
+        empty_label="Choose an available room",
+    )
+    date_from = forms.DateField(
+        label="Joining date",
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["member"].queryset = Member.objects.filter(
-            is_active=True
-        ).order_by("full_name")
         self.fields["bed"].queryset = Bed.objects.filter(
             is_active=True
-        ).select_related("room__floor__branch").order_by(
+        ).exclude(allocations__date_to__isnull=True).select_related("room__floor__branch").order_by(
             "room__floor__branch__name",
             "room__floor__floor_number",
             "room__room_number",
             "id",
         )
         self.fields["bed"].label_from_instance = lambda bed: (
-            f"{bed.room.floor.branch.name} · "
-            f"Floor {bed.room.floor.floor_number} · "
-            f"Room {bed.room.room_number} · Available place"
+            f"{bed.room.floor.branch.name} · Floor {bed.room.floor.floor_number} · "
+            f"Room {bed.room.room_number}"
         )
 
     def clean_bed(self):
         bed = self.cleaned_data["bed"]
-        if bed.allocations.filter(date_to__isnull=True).exists():
-            raise forms.ValidationError("This room place is already occupied.")
+        if RoomAllocation.objects.filter(bed=bed, date_to__isnull=True).exists():
+            raise forms.ValidationError("This room is already full at that place. Choose another room.")
         return bed

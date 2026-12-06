@@ -1,15 +1,26 @@
 {% extends "members/base.html" %}
 {% block content %}
-<div class="heading"><div><p class="eyebrow">ROOM OCCUPANCY</p><h1>Assign a person</h1><p class="muted">Choose the person's name and an available place in a room.</p></div></div>
-<form method="post" class="panel form-panel">{% csrf_token %}
-{% for field in form %}
-  <div class="field">
-    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-    {{ field }}
-    {% for error in field.errors %}<small class="error">{{ error }}</small>{% endfor %}
+<div class="heading">
+  <div>
+    <p class="eyebrow">ROOM OCCUPANCY</p>
+    <h1>Add person to a room</h1>
+    <p class="muted">Type the person's details below. You do not need to register them separately first.</p>
   </div>
-{% endfor %}
-{% if form.non_field_errors %}<div class="error">{{ form.non_field_errors }}</div>{% endif %}
-<div class="form-actions"><button class="button" type="submit">Save person in room</button><a class="cancel" href="{% url 'members:allocation_list' %}">Cancel</a></div>
+</div>
+<form method="post" class="panel form-panel" autocomplete="on">
+  {% csrf_token %}
+  {% for field in form %}
+    <div class="field">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+      {% for error in field.errors %}<small class="error">{{ error }}</small>{% endfor %}
+    </div>
+  {% endfor %}
+  {% if form.non_field_errors %}<div class="error">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="form-actions">
+    <button class="button" type="submit">Save person and assign room</button>
+    <a class="cancel" href="{% url 'members:allocation_list' %}">Cancel</a>
+  </div>
 </form>
 {% endblock %}

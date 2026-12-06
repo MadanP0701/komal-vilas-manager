@@ -4,23 +4,26 @@
   <div>
     <small>ROOM · {{ room.floor.branch.name }}</small>
     <h1>Room {{ room.room_number }}</h1>
-    <p>{{ occupied_count }} of {{ room.capacity }} people currently assigned</p>
+    <p>{{ occupied_count }} of {{ room.capacity }} people currently assigned · {{ available_count }} available</p>
   </div>
-  <a class="btn" href="{% url 'members:allocation_add' %}">＋ Assign person</a>
+  {% if available_count > 0 %}
+    <a class="btn" href="{% url 'rooms:room_person_add' room.pk %}">＋ Add person</a>
+  {% else %}
+    <span class="btn" style="opacity:.55;cursor:not-allowed">Room full</span>
+  {% endif %}
 </div>
 
 <div class="cards">
   {% for slot in slot_rows %}
     <article class="card">
-      <small>OCCUPANT {{ forloop.counter }}</small>
+      <small>PERSON {{ forloop.counter }}</small>
       {% if slot.member %}
         <h2>{{ slot.member.full_name }}</h2>
         <p>{{ slot.member.phone_number }}</p>
-        <a href="{% url 'members:member_list' %}">View members</a>
       {% else %}
         <h2>Available</h2>
-        <p>No person assigned</p>
-        <a href="{% url 'members:allocation_add' %}">Assign a person →</a>
+        <p>This place is vacant</p>
+        <a href="{% url 'rooms:room_person_add' room.pk %}">＋ Add person</a>
       {% endif %}
     </article>
   {% empty %}
@@ -30,7 +33,7 @@
 
 <div class="panel" style="margin-top:20px">
   <h2>Room occupancy</h2>
-  <p>{{ occupied_count }} occupied · {{ room.capacity|add:"-1" }} maximum capacity (see count above for exact availability)</p>
-  <a class="btn" href="{% url 'members:allocation_list' %}">Manage assignments</a>
+  <p>{{ occupied_count }} occupied · {{ available_count }} available · Capacity {{ room.capacity }}</p>
+  <a class="btn" href="{% url 'members:allocation_list' %}">View occupancy history</a>
 </div>
 {% endblock %}

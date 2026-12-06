@@ -12,14 +12,11 @@ from .models import MonthlyBill, Payment, PaymentAllocation
 
 
 def bill_list(request):
-    bills = MonthlyBill.objects.select_related("member").order_by(
-        "-billing_month", "member__full_name"
-    )
+    bills = MonthlyBill.objects.select_related("member").annotate(
+        paid_total=Sum("payment_allocations__amount")
+    ).order_by("-billing_month", "member__full_name")
     for bill in bills:
-        bill.paid_total = (
-            bill.payment_allocations.aggregate(total=Sum("amount"))["total"]
-            or Decimal("0.00")
-        )
+        bill.paid_total = bill.paid_total or Decimal("0.00")
     return render(request, "payments/bill_list.html", {"bills": bills})
 
 
@@ -68,25 +65,29 @@ def payment_create(request):
             elif total != form.cleaned_data["amount"]:
                 messages.error(request, "Payment amount must equal total allocations.")
             else:
-                with transaction.atomic():
-                    payment = form.save()
-                    for bill, amount in selected:
-                        paid = (
-                            PaymentAllocation.objects.filter(bill=bill)
-                            .aggregate(total=Sum("amount"))["total"]
-                            or Decimal("0.00")
-                        )
-                        if paid + amount > bill.amount_due:
-                            messages.error(
-                                request,
-                                f"Allocation exceeds the balance for {bill}.",
+                # Validate every bill balance before creating anything. This avoids
+                # a server error and guarantees an all-or-nothing payment allocation.
+                over_limit = None
+                for bill, amount in selected:
+                    paid = (
+                        PaymentAllocation.objects.filter(bill=bill)
+                        .aggregate(total=Sum("amount"))["total"]
+                        or Decimal("0.00")
+                    )
+                    if paid + amount > bill.amount_due:
+                        over_limit = bill
+                        break
+                if over_limit:
+                    messages.error(request, f"Allocation exceeds the remaining balance for {over_limit}.")
+                else:
+                    with transaction.atomic():
+                        payment = form.save()
+                        for bill, amount in selected:
+                            PaymentAllocation.objects.create(
+                                payment=payment, bill=bill, amount=amount
                             )
-                            raise ValueError("Allocation exceeds bill balance.")
-                        PaymentAllocation.objects.create(
-                            payment=payment, bill=bill, amount=amount
-                        )
-                messages.success(request, "Payment recorded.")
-                return redirect("payments:payment_list")
+                    messages.success(request, "Payment recorded.")
+                    return redirect("payments:payment_list")
     else:
         form = PaymentForm()
         bills = (
@@ -112,16 +113,14 @@ def payment_create(request):
 
 def member_dues(request, member_id):
     member = get_object_or_404(Member, pk=member_id)
-    bills = MonthlyBill.objects.filter(member=member).order_by("billing_month")
+    bills = MonthlyBill.objects.filter(member=member).annotate(
+        paid_total=Sum("payment_allocations__amount")
+    ).order_by("billing_month")
     rows = []
     outstanding_total = Decimal("0.00")
 
     for bill in bills:
-        paid = (
-            PaymentAllocation.objects.filter(bill=bill)
-            .aggregate(total=Sum("amount"))["total"]
-            or Decimal("0.00")
-        )
+        paid = bill.paid_total or Decimal("0.00")
         due = bill.amount_due - paid
         outstanding_total += due
         rows.append({"bill": bill, "paid": paid, "due": due})

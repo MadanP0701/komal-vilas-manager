@@ -1,0 +1,54 @@
+{% extends "branches/base.html" %}
+{% load static %}
+{% block title %}Digital Register | Komal Vilas{% endblock %}
+{% block breadcrumb %}Digital Register{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'registers/register.css' %}">{% endblock %}
+{% block content %}
+<div class="register-head">
+  <div><div class="eyebrow">BUSINESS RECORDS</div><h1>Digital Register</h1>
+  <p class="muted">One searchable, database-backed view of your business records. Refreshes automatically every 60 seconds.</p></div>
+  <a class="btn" href="{% url 'registers:export' %}">↓ Export all to Excel</a>
+</div>
+<div class="register-stats">
+  <div><small>MEMBERS</small><strong>{{ member_count }}</strong></div>
+  <div><small>PAYMENTS</small><strong>{{ payment_count }}</strong></div>
+  <div><small>MONTHLY BILLS</small><strong>{{ bill_count }}</strong></div>
+  <div><small>EXPENSES</small><strong>{{ expense_count }}</strong></div>
+</div>
+<div class="register-toolbar">
+  <nav class="register-tabs">
+    <a class="{% if tab == 'payments' %}active{% endif %}" href="?tab=payments">Payments</a>
+    <a class="{% if tab == 'bills' %}active{% endif %}" href="?tab=bills">Monthly bills</a>
+    <a class="{% if tab == 'members' %}active{% endif %}" href="?tab=members">Members</a>
+    <a class="{% if tab == 'expenses' %}active{% endif %}" href="?tab=expenses">Expenses</a>
+    <a class="{% if tab == 'occupancy' %}active{% endif %}" href="?tab=occupancy">Occupancy history</a>
+  </nav>
+  <form method="get" class="register-search">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <input name="q" value="{{ search }}" placeholder="Search this register…">
+    <button class="btn" type="submit">Search</button>
+    {% if search %}<a href="?tab={{ tab }}">Clear</a>{% endif %}
+  </form>
+</div>
+<div class="register-table-wrap">
+<table class="register-table">
+{% if tab == 'payments' %}
+<thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Notes</th></tr></thead><tbody>
+{% for row in payments %}<tr><td>{{ row.payment_date|date:"d M Y, h:i A" }}</td><td class="amount">₹{{ row.amount|floatformat:2 }}</td><td>{{ row.get_payment_method_display }}</td><td>{{ row.transaction_reference|default:"—" }}</td><td>{{ row.notes|default:"—"|truncatechars:70 }}</td></tr>{% empty %}<tr><td colspan="5" class="empty">No payment records found.</td></tr>{% endfor %}
+{% elif tab == 'bills' %}
+<thead><tr><th>Member</th><th>Billing month</th><th>Amount due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>
+{% for row in bills %}<tr><td>{{ row.member.full_name }}</td><td>{{ row.billing_month|date:"F Y" }}</td><td class="amount">₹{{ row.amount_due|floatformat:2 }}</td><td class="amount">₹{{ row.paid_total|floatformat:2 }}</td><td class="amount">₹{{ row.balance_total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="5" class="empty">No monthly bills found.</td></tr>{% endfor %}
+{% elif tab == 'members' %}
+<thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Joined</th><th>Status</th></tr></thead><tbody>
+{% for row in members %}<tr><td>{{ row.full_name }}</td><td>{{ row.phone_number }}</td><td>{{ row.email|default:"—" }}</td><td>{{ row.date_of_joining|date:"d M Y" }}</td><td>{{ row.is_active|yesno:"Active,Inactive" }}</td></tr>{% empty %}<tr><td colspan="5" class="empty">No members found.</td></tr>{% endfor %}
+{% elif tab == 'expenses' %}
+<thead><tr><th>Date</th><th>Type</th><th>Branch</th><th>Category</th><th>Amount</th><th>Method</th><th>Description</th></tr></thead><tbody>
+{% for row in expenses %}<tr><td>{{ row.expense_date|date:"d M Y" }}</td><td>{{ row.get_expense_type_display }}</td><td>{{ row.branch.name|default:"Shared" }}</td><td>{{ row.category.name }}</td><td class="amount">₹{{ row.amount|floatformat:2 }}</td><td>{{ row.get_payment_method_display }}</td><td>{{ row.description|truncatechars:60 }}</td></tr>{% empty %}<tr><td colspan="7" class="empty">No expenses found.</td></tr>{% endfor %}
+{% else %}
+<thead><tr><th>Member</th><th>Phone</th><th>Branch</th><th>Room / bed</th><th>From</th><th>To</th><th>Status</th></tr></thead><tbody>
+{% for row in occupancy %}<tr><td>{{ row.member.full_name }}</td><td>{{ row.member.phone_number }}</td><td>{{ row.bed.room.floor.branch.name }}</td><td>{{ row.bed.room.room_number }} / {{ row.bed.bed_number }}</td><td>{{ row.date_from|date:"d M Y" }}</td><td>{{ row.date_to|date:"d M Y"|default:"—" }}</td><td>{{ row.date_to|yesno:"Ended,Active" }}</td></tr>{% empty %}<tr><td colspan="7" class="empty">No occupancy records found.</td></tr>{% endfor %}
+{% endif %}
+</tbody></table></div>
+<div class="register-foot"><span>Showing up to 500 matching records per tab.</span><span>Last page render: {{ updated_at|date:"d M Y, h:i:s A" }} · Auto-refresh in 60 seconds</span></div>
+<script>window.setTimeout(function(){window.location.reload()},60000);</script>
+{% endblock %}

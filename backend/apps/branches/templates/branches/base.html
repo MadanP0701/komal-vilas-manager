@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'analytics/app.css' %}">
   {% block extra_css %}{% endblock %}
+<style>.logout-link{border:0;background:none;color:#64748b;font:inherit;font-size:12px;cursor:pointer;padding:5px 8px}.logout-link:hover{color:#243b53}</style>
 </head>
 <body>
 <div class="app-shell">
@@ -25,15 +26,15 @@
     <a class="nav {% if '/members/' in request.path %}active{% endif %}" href="{% url 'members:member_list' %}"><span>♙</span> Members</a>
     <a class="nav {% if '/payments/' in request.path %}active{% endif %}" href="{% url 'payments:bill_list' %}"><span>₹</span> Payments</a>
     <a class="nav {% if '/expenses/' in request.path %}active{% endif %}" href="{% url 'expenses:expense_list' %}"><span>↗</span> Expenses</a>
+    <a class="nav {% if '/register/' in request.path %}active{% endif %}" href="{% url 'registers:home' %}"><span>▤</span> Digital Register</a>
     <div class="side-label second">MANAGEMENT</div>
     <a class="nav {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'analytics:dashboard' %}"><span>▤</span> Reports</a>
-    <span class="nav disabled" title="Settings are not implemented yet"><span>⚙</span> Settings <small>SOON</small></span>
     <div class="sidebar-bottom"><span class="avatar">M</span><span><strong>Manager</strong><small>Komal Vilas</small></span></div>
   </aside>
   <main class="main">
     <header class="topbar">
       <div class="crumb"><a href="{% url 'analytics:overview' %}">Workspace</a><span>/</span><strong>{% block breadcrumb %}Management{% endblock %}</strong></div>
-      <div class="top-actions"><span class="status-dot"></span><span class="live-label">Komal Vilas workspace</span><span class="avatar small">M</span></div>
+      <div class="top-actions"><span class="status-dot"></span><span class="live-label">{{ request.user.get_username }}</span><form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button type="submit" class="logout-link">Sign out</button></form></div>
     </header>
     <section class="page-content">
       {% if messages %}{% for message in messages %}<div class="message">{{ message }}</div>{% endfor %}{% endif %}

@@ -1,14 +1,14 @@
-KOMAL VILAS — ROOM PERSON FLOW FIX
+KOMAL VILAS — BUSINESS REGISTER UPGRADE
 
-INSTALLATION
-1. Stop the Django server.
-2. Extract this ZIP into your existing komal-vilas project folder (the folder containing backend/).
-3. Allow the five backend/apps/rooms files to replace the existing files.
-4. Open PowerShell in the backend folder and run:
-   python manage.py check
-   python manage.py runserver
+1. Back up the project folder and backend/db.sqlite3.
+2. Extract this ZIP into the existing project root (the folder containing backend/). Merge/replace files. This upgrade ZIP excludes db.sqlite3 so it will not overwrite your records.
+3. In PowerShell, open backend/ and run:
+   py -m pip install -r ..\requirements.txt
+   py manage.py check
+   py manage.py migrate
+   py manage.py createsuperuser
+   py manage.py runserver
+4. Visit http://127.0.0.1:8000/ and sign in.
+5. Open Digital Register in the sidebar. Choose a register tab, search records, or select Export all to Excel.
 
-No migrations are required.
-
-USAGE
-Open Branches > Floor > Room > Add person. The room is already selected. Enter the person's name, mobile number and joining date. There is no Members dropdown and no room dropdown. An available place is assigned automatically.
+The live register reads from the app database and refreshes every 60 seconds. The Excel download is a snapshot, not two-way Excel synchronization. Keep regular backups. For a real multi-user production deployment, configure a production secret, DEBUG=0, HTTPS and PostgreSQL.

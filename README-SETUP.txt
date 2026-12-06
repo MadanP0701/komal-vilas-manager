@@ -1,23 +1,28 @@
-KOMAL VILAS — ROOM & BED MANAGEMENT
+KOMAL VILAS — MEMBER TO BED ALLOCATION
 
-1. Extract this ZIP into the project ROOT folder: komal-vilas
-   Allow folders/files to merge. These files go inside backend/apps/rooms/.
+Extract this ZIP into the project ROOT (komal-vilas), merging/replacing files.
 
-2. Open backend/project_config/urls.py and add this line to urlpatterns:
-   path("rooms/", include("apps.rooms.urls")),
+This package updates:
+- backend/apps/members/forms.py
+- backend/apps/members/views.py
+- backend/apps/members/urls.py
+- adds two allocation templates
 
-   The file should still include admin, analytics and branches routes.
-   Do not remove existing routes.
+It assumes the existing Member model and the verified RoomAllocation model:
+member, bed, date_from, date_to.
 
-3. Open PowerShell in the backend folder and run:
-   python manage.py check
+Test from backend:
+  python manage.py check
+  python manage.py runserver
 
-4. If no errors, run:
-   python manage.py runserver
+Open:
+  http://127.0.0.1:8000/members/allocations/
 
-5. Open:
-   http://127.0.0.1:8000/rooms/
-   http://127.0.0.1:8000/rooms/beds/
+Workflow:
+1. Create members.
+2. Create branch -> floor -> room -> beds.
+3. Assign a member to an active bed.
+4. End an allocation when the member leaves.
 
-This uses the existing Room, Bed and Floor models. It does not require new migrations.
-Room creation requires an existing Floor. Bed creation requires an existing Room.
+This does not yet implement mid-month billing, transfers, or automatic occupancy dashboard calculations.
+No migrations are included.

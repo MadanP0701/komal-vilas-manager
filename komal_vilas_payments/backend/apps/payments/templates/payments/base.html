@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Payments · Komal Vilas{% endblock %}</title>
+<style>
+:root{--brown:#70421f;--gold:#a87943;--cream:#f8f4eb;--sand:#e9d8b7;--ink:#34271d}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px Arial,sans-serif}
+header{background:var(--brown);color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header a{color:white;text-decoration:none;margin-right:16px}.wrap{max-width:1100px;margin:32px auto;padding:0 18px}
+h1{color:var(--brown)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.btn{display:inline-block;background:var(--brown);color:white;padding:10px 15px;border-radius:7px;text-decoration:none;border:0;cursor:pointer}
+.btn.alt{background:var(--gold)}.panel{background:white;border:1px solid var(--sand);border-radius:12px;padding:20px;margin:16px 0;overflow:auto}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px;border-bottom:1px solid #eee;white-space:nowrap}
+th{color:var(--brown)}input,select,textarea{padding:10px;border:1px solid #d6c8b5;border-radius:6px;max-width:100%}
+label{display:block;font-weight:600;margin:12px 0 5px}.field{margin-bottom:12px}.muted{color:#766b60}.messages{padding:10px;background:#f3ead9;border-radius:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+</style></head><body>
+<header><strong>Komal Vilas · Payments</strong><nav><a href="{% url 'payments:bill_list' %}">Bills</a><a href="{% url 'payments:payment_list' %}">Payments</a><a href="{% url 'payments:payment_create' %}">Record payment</a></nav></header>
+<main class="wrap">{% if messages %}{% for message in messages %}<p class="messages">{{ message }}</p>{% endfor %}{% endif %}{% block content %}{% endblock %}</main>
+</body></html>

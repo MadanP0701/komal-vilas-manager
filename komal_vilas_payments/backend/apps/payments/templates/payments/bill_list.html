@@ -1,0 +1,7 @@
+{% extends "payments/base.html" %}{% block content %}
+<h1>Monthly bills</h1><p class="muted">Manually create bills and track payments against each month.</p>
+<div class="actions"><a class="btn" href="{% url 'payments:bill_create' %}">Create bill</a><a class="btn alt" href="{% url 'payments:payment_create' %}">Record payment</a></div>
+<div class="panel"><table><thead><tr><th>Member</th><th>Billing month</th><th>Amount due</th><th>Paid</th><th>Outstanding</th><th></th></tr></thead><tbody>
+{% for bill in bills %}<tr><td>{{ bill.member.full_name }}</td><td>{{ bill.billing_month|date:"F Y" }}</td><td>₹{{ bill.amount_due }}</td><td>₹{{ bill.paid_total|default:"0.00" }}</td><td>—</td><td><a href="{% url 'payments:member_dues' bill.member_id %}">View dues</a></td></tr>
+{% empty %}<tr><td colspan="6">No bills created yet.</td></tr>{% endfor %}
+</tbody></table></div>{% endblock %}

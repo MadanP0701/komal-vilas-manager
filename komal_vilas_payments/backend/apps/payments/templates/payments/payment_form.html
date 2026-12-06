@@ -1,0 +1,11 @@
+{% extends "payments/base.html" %}{% block content %}
+<h1>Record a payment</h1><div class="panel">
+<form method="get"><label>Select member</label><select name="member" onchange="this.form.submit()"><option value="">Choose member</option>{% for item in members %}<option value="{{ item.pk }}" {% if member.pk == item.pk %}selected{% endif %}>{{ item.full_name }}</option>{% endfor %}</select><noscript><button class="btn">Load bills</button></noscript></form>
+{% if member %}<p><strong>{{ member.full_name }}</strong> · Allocate this payment across one or more monthly bills.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="member" value="{{ member.pk }}">
+<div class="grid">{% for field in form %}<div class="field"><label>{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}</div>
+<h3>Bill allocations</h3>{{ formset.management_form }}
+<table><tr><th>Month</th><th>Bill amount</th><th>Allocation amount (₹)</th></tr>
+{% for allocation in formset %}<tr><td>{{ allocation.bill }}{{ allocation.bill.value|default:"" }}{% for b in member.monthlybill_set.all %}{% if b.pk == allocation.bill.value %}{{ b.billing_month|date:"F Y" }}{% endif %}{% endfor %}</td><td>Enter allocation below</td><td>{{ allocation.amount }}{{ allocation.errors }}</td></tr>{% empty %}<tr><td colspan="3">No bills exist for this member yet.</td></tr>{% endfor %}</table>
+<button class="btn">Save payment</button></form>{% else %}<p class="muted">Select a member to load their monthly bills.</p>{% endif %}
+</div>{% endblock %}

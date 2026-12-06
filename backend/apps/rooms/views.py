@@ -111,3 +111,31 @@ def room_person_add(request, pk):
 def bed_add(request, room_pk):
     room = get_object_or_404(Room, pk=room_pk)
     return redirect("rooms:room_detail", pk=room.pk)
+
+
+def bulk_rent(request):
+    from datetime import date
+    from decimal import Decimal, InvalidOperation
+    from django.contrib import messages
+    from django.db import transaction
+    from django.shortcuts import redirect
+    from .models import RoomFeeHistory
+    rooms = Room.objects.filter(is_active=True, floor__branch__is_active=True).select_related("floor__branch").order_by("floor__branch__name", "floor__floor_number", "room_number")
+    for room in rooms:
+        room.current_rent = room.fee_history.filter(effective_from__lte=timezone.localdate()).order_by("-effective_from", "-created_at").values_list("monthly_fee", flat=True).first()
+    if request.method == "POST":
+        ids = request.POST.getlist("rooms")
+        try:
+            amount = Decimal(request.POST.get("monthly_fee", ""))
+            effective = date.fromisoformat(request.POST.get("effective_from", ""))
+            selected = list(rooms.filter(pk__in=ids))
+            if amount <= 0 or not selected:
+                raise ValueError("Select at least one room and enter a rent greater than zero.")
+            with transaction.atomic():
+                for room in selected:
+                    RoomFeeHistory.objects.create(room=room, monthly_fee=amount, effective_from=effective)
+            messages.success(request, f"₹{amount:,.2f} monthly rent applied to {len(selected)} room(s) from {effective:%d %b %Y}.")
+            return redirect("rooms:bulk_rent")
+        except (ValueError, InvalidOperation) as exc:
+            messages.error(request, str(exc) or "Enter a valid rent and effective date.")
+    return render(request, "rooms/bulk_rent.html", {"rooms": rooms, "today": timezone.localdate()})

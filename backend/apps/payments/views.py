@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from django.contrib import messages
-from django.db import transaction
+from django.db import transaction, models
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -12,12 +12,76 @@ from .models import MonthlyBill, Payment, PaymentAllocation
 
 
 def bill_list(request):
-    bills = MonthlyBill.objects.select_related("member").annotate(
-        paid_total=Sum("payment_allocations__amount")
-    ).order_by("-billing_month", "member__full_name")
+    from datetime import date
+
+    # Default to the current month, while allowing the manager to inspect any
+    # previous billing month without opening individual member records.
+    selected_month = request.GET.get("month", date.today().strftime("%Y-%m"))
+    try:
+        year, month = [int(part) for part in selected_month.split("-")]
+        month_start = date(year, month, 1)
+        if month < 1 or month > 12:
+            raise ValueError
+    except (TypeError, ValueError):
+        month_start = date.today().replace(day=1)
+        selected_month = month_start.strftime("%Y-%m")
+
+    from calendar import monthrange
+    from apps.rooms.models import RoomAllocation
+    month_end = date(year, month, monthrange(year, month)[1])
+    active_allocations = RoomAllocation.objects.filter(date_from__lte=month_end).filter(
+        models.Q(date_to__isnull=True) | models.Q(date_to__gte=month_start)
+    ).select_related("bed__room")
+    room_by_member = {}
+    for allocation in active_allocations:
+        room_by_member.setdefault(
+            allocation.member_id,
+            f"Room {allocation.bed.room.room_number} · Bed {allocation.bed.bed_number}"
+        )
+
+    bills = list(
+        MonthlyBill.objects.filter(billing_month=month_start)
+        .select_related("member")
+        .annotate(paid_total=Sum("payment_allocations__amount"))
+        .order_by("member__full_name")
+    )
+    total_due = Decimal("0.00")
+    total_paid = Decimal("0.00")
+    pending_bills = []
+    paid_count = 0
+    partial_count = 0
+    unpaid_count = 0
+
     for bill in bills:
+        bill.room_label = room_by_member.get(bill.member_id, "—")
         bill.paid_total = bill.paid_total or Decimal("0.00")
-    return render(request, "payments/bill_list.html", {"bills": bills})
+        bill.outstanding = max(bill.amount_due - bill.paid_total, Decimal("0.00"))
+        total_due += bill.amount_due
+        total_paid += bill.paid_total
+        if bill.outstanding == 0:
+            bill.payment_status = "Paid"
+            paid_count += 1
+        elif bill.paid_total > 0:
+            bill.payment_status = "Partially paid"
+            partial_count += 1
+            pending_bills.append(bill)
+        else:
+            bill.payment_status = "Unpaid"
+            unpaid_count += 1
+            pending_bills.append(bill)
+
+    return render(request, "payments/bill_list.html", {
+        "bills": bills,
+        "pending_bills": pending_bills,
+        "selected_month": selected_month,
+        "total_due": total_due,
+        "total_paid": total_paid,
+        "total_outstanding": total_due - total_paid,
+        "tenant_count": len(bills),
+        "paid_count": paid_count,
+        "partial_count": partial_count,
+        "unpaid_count": unpaid_count,
+    })
 
 
 def bill_create(request):
@@ -134,3 +198,38 @@ def member_dues(request, member_id):
             "outstanding_total": outstanding_total,
         },
     )
+
+
+def generate_monthly_bills(request):
+    from calendar import monthrange
+    from datetime import date
+    from apps.rooms.models import RoomAllocation, RoomFeeHistory
+    if request.method != "POST":
+        return redirect("payments:bill_list")
+    try:
+        year, month = [int(part) for part in request.POST.get("month", "").split("-")]
+        month_start = date(year, month, 1)
+        month_end = date(year, month, monthrange(year, month)[1])
+    except (TypeError, ValueError):
+        messages.error(request, "Choose a valid billing month.")
+        return redirect("payments:bill_list")
+    created = 0
+    skipped = 0
+    allocations = RoomAllocation.objects.filter(date_from__lte=month_end).filter(
+        models.Q(date_to__isnull=True) | models.Q(date_to__gte=month_start)
+    ).select_related("member", "bed__room")
+    with transaction.atomic():
+        for allocation in allocations:
+            if MonthlyBill.objects.filter(member=allocation.member, billing_month=month_start).exists():
+                skipped += 1
+                continue
+            fee = RoomFeeHistory.objects.filter(
+                room=allocation.bed.room, effective_from__lte=month_start
+            ).order_by("-effective_from", "-created_at").first()
+            if not fee:
+                skipped += 1
+                continue
+            MonthlyBill.objects.create(member=allocation.member, billing_month=month_start, amount_due=fee.monthly_fee)
+            created += 1
+    messages.success(request, f"Generated {created} bill(s) for {month_start:%B %Y}. {skipped} allocation(s) skipped (already billed or no rent set).")
+    return redirect("payments:bill_list")

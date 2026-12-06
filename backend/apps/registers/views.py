@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.members.models import Member
 from apps.payments.models import MonthlyBill, Payment, PaymentAllocation
 from apps.expenses.models import Expense
-from apps.rooms.models import RoomAllocation
+from apps.rooms.models import RoomAllocation, RoomFeeHistory, Room
 
 
 def _money(value):
@@ -88,6 +88,12 @@ def export_workbook(request):
          Expense.objects.select_related("branch", "category").all().order_by("-expense_date"),
          lambda x: [x.expense_date, x.get_expense_type_display(), x.branch.name if x.branch else "Shared",
                     x.category.name, float(x.amount), x.get_payment_method_display(), x.description]),
+        ("Room pricing", ["Branch", "Floor", "Room", "Monthly rent (INR)", "Effective from", "Recorded at"],
+         RoomFeeHistory.objects.select_related("room__floor__branch").order_by("room__floor__branch__name", "room__room_number", "-effective_from"),
+         lambda x: [x.room.floor.branch.name, x.room.floor.floor_number, x.room.room_number, float(x.monthly_fee), x.effective_from, timezone.localtime(x.created_at).replace(tzinfo=None)]),
+        ("Branches & rooms", ["Branch", "Address", "Floor", "Room", "Capacity", "Active"],
+         Room.objects.select_related("floor__branch").order_by("floor__branch__name", "floor__floor_number", "room_number"),
+         lambda x: [x.floor.branch.name, x.floor.branch.address, x.floor.floor_number, x.room_number, x.capacity, "Yes" if x.is_active else "No"]),
         ("Occupancy", ["Member", "Phone", "Branch", "Floor", "Room", "Bed", "From", "To", "Status"],
          RoomAllocation.objects.select_related("member", "bed__room__floor__branch").all().order_by("-date_from"),
          lambda x: [x.member.full_name, x.member.phone_number, x.bed.room.floor.branch.name,

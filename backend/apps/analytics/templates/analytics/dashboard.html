@@ -1,16 +1,16 @@
 {% extends "branches/base.html" %}
 {% load static %}
-{% block title %}Reports & Analytics | Komal Vilas{% endblock %}
-{% block breadcrumb %}Reports &amp; Analytics{% endblock %}
+{% block title %}Business dashboard | Komal Vilas{% endblock %}
+{% block breadcrumb %}Business dashboard{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'analytics/dashboard.css' %}">{% endblock %}
 {% block content %}
 <div class="analytics-heading">
   <div>
-    <div class="eyebrow">BUSINESS INTELLIGENCE</div>
-    <h1>Reports &amp; Analytics</h1>
+    <div class="eyebrow">BUSINESS OVERVIEW</div>
+    <h1>Business dashboard</h1>
     <p class="muted">A live view of collections, expenses and property occupancy.</p>
   </div>
-  <a class="btn" href="{% url 'expenses:expense_add' %}">＋ Record expense</a>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="{% url 'rooms:bulk_rent' %}">Room pricing</a><a class="btn" href="{% url 'expenses:expense_add' %}">＋ Record expense</a></div>
 </div>
 
 <form class="analytics-filters" method="get">

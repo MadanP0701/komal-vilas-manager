@@ -202,31 +202,26 @@ def dashboard(request):
 
 
 def overview(request):
-    """Operational landing page backed by current database records."""
-    from django.db.models import Sum
-    from apps.branches.models import Branch
-    from apps.rooms.models import Room
+    """Redirect the legacy landing page to the unified business dashboard."""
+    from django.shortcuts import redirect
+    return redirect("analytics:dashboard")
 
-    active_branches = Branch.objects.filter(is_active=True).count()
-    active_members = Member.objects.filter(is_active=True).count()
-    active_rooms = Room.objects.filter(is_active=True, floor__branch__is_active=True)
-    total_capacity = sum(active_rooms.values_list("capacity", flat=True))
-    occupied_places = RoomAllocation.objects.filter(
-        date_to__isnull=True,
-        bed__is_active=True,
-        bed__room__is_active=True,
-        bed__room__floor__branch__is_active=True,
-    ).values("bed_id").distinct().count()
-    available_places = max(total_capacity - occupied_places, 0)
-    occupancy = round(occupied_places / total_capacity * 100, 1) if total_capacity else 0
 
-    context = {
-        "active_branches": active_branches,
-        "active_members": active_members,
-        "active_rooms": active_rooms.count(),
-        "total_capacity": total_capacity,
-        "occupied_places": occupied_places,
-        "available_places": available_places,
-        "occupancy": occupancy,
-    }
-    return render(request, "analytics/overview.html", context)
+def settings_page(request):
+    from .models import BusinessProfile
+    from django.contrib import messages
+    from django.shortcuts import redirect
+    profile = BusinessProfile.current()
+    if request.method == "POST":
+        fields = ["business_name", "contact_person", "phone", "email", "address", "invoice_prefix", "billing_day"]
+        for field in fields:
+            setattr(profile, field, request.POST.get(field, getattr(profile, field)))
+        try:
+            profile.billing_day = max(1, min(28, int(profile.billing_day)))
+            profile.full_clean()
+            profile.save()
+            messages.success(request, "Business and billing settings saved.")
+            return redirect("analytics:settings")
+        except Exception as exc:
+            messages.error(request, f"Could not save settings: {exc}")
+    return render(request, "analytics/settings.html", {"profile": profile})

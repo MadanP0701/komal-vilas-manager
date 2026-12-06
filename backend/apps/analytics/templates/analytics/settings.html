@@ -1,0 +1,17 @@
+{% extends "branches/base.html" %}
+{% block title %}Settings | Komal Vilas{% endblock %}
+{% block breadcrumb %}Settings{% endblock %}
+{% block content %}
+<div class="analytics-heading"><div><div class="eyebrow">BUSINESS CONFIGURATION</div><h1>Settings</h1><p class="muted">Manage business identity and billing defaults in one place.</p></div><a class="btn" href="{% url 'rooms:bulk_rent' %}">Manage room pricing →</a></div>
+<form method="post" class="analytics-panel" style="max-width:850px">{% csrf_token %}<h2>Business profile</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:18px">
+<label>Business name<input name="business_name" value="{{ profile.business_name }}" required style="display:block;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px"></label>
+<label>Contact person<input name="contact_person" value="{{ profile.contact_person }}" style="display:block;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px"></label>
+<label>Phone<input name="phone" value="{{ profile.phone }}" style="display:block;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px"></label>
+<label>Email<input type="email" name="email" value="{{ profile.email }}" style="display:block;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px"></label>
+<label>Invoice prefix<input name="invoice_prefix" value="{{ profile.invoice_prefix }}" style="display:block;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px"></label>
+</div>
+<label style="display:block;margin-top:16px">Business address<textarea name="address" rows="3" style="display:block;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px">{{ profile.address }}</textarea></label>
+<label style="display:block;margin-top:16px">Billing day of month<input type="number" name="billing_day" min="1" max="28" value="{{ profile.billing_day }}" style="display:block;width:160px;padding:11px;border:1px solid #cbd5e1;border-radius:8px"></label>
+<p style="color:#64748b;font-size:13px">Currency is INR (₹). Room-specific monthly prices are maintained separately so each room can have its own rent.</p><button class="btn" type="submit">Save settings</button></form>
+<section class="analytics-panel" style="max-width:850px;margin-top:18px"><h2>Reusable business selections</h2><p class="muted">Maintain these once and reuse them in records instead of retyping categories.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="{% url 'expenses:category_list' %}">Expense categories</a><a class="btn" href="{% url 'branches:branch_list' %}">Branches &amp; floors</a><a class="btn" href="{% url 'rooms:bulk_rent' %}">Room pricing</a></div></section>
+{% endblock %}

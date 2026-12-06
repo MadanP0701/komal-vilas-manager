@@ -42,3 +42,14 @@ A Django-based property/PG management workspace with branches, rooms, members, b
 - If Excel export says `openpyxl` is missing, run `py -m pip install openpyxl` in the active environment.
 - If you cannot sign in, create/reset a staff account using `py manage.py createsuperuser` or `py manage.py changepassword <username>`.
 - If a page is missing after extraction, confirm you merged the ZIP into the project root containing `backend/`, not inside `backend/` itself.
+
+## December 2026 business workflow updates
+
+- **Settings:** Open Settings in the sidebar to maintain the business name, contact details, address, invoice prefix and billing day.
+- **Room pricing:** Settings → Manage room pricing. Select multiple rooms, enter one monthly amount and effective date, then apply. Each update is stored in room fee history; older pricing records remain available.
+- **Automatic monthly billing:** Rent & Payments → Monthly bills → Generate from room pricing. Choose the billing month. Each active allocation is billed at the rent assigned to its room as of the first day of that month. Existing bills are left unchanged; allocations without an applicable room rent are skipped.
+- **Unified dashboard:** The dashboard combines the operational and financial overview. The old Overview URL redirects to it.
+- **Excel Centre:** The central workbook export includes members, payments, monthly bills, expenses, occupancy, room pricing history and branch/room details.
+- **Reusable selections:** Existing branches and expense categories remain shared database selections in their respective forms, rather than requiring duplicate text entry.
+
+Run database migrations after updating: `python manage.py migrate` from the `backend` directory.

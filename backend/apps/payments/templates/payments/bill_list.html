@@ -1,7 +1,66 @@
-{% extends "payments/base.html" %}{% block content %}
-<h1>Monthly bills</h1><p class="muted">Manually create bills and track payments against each month.</p>
-<div class="actions"><a class="btn" href="{% url 'payments:bill_create' %}">Create bill</a><a class="btn alt" href="{% url 'payments:payment_create' %}">Record payment</a></div>
-<div class="panel"><table><thead><tr><th>Member</th><th>Billing month</th><th>Amount due</th><th>Paid</th><th>Outstanding</th><th></th></tr></thead><tbody>
-{% for bill in bills %}<tr><td>{{ bill.member.full_name }}</td><td>{{ bill.billing_month|date:"F Y" }}</td><td>₹{{ bill.amount_due }}</td><td>₹{{ bill.paid_total|default:"0.00" }}</td><td>—</td><td><a href="{% url 'payments:member_dues' bill.member_id %}">View dues</a></td></tr>
-{% empty %}<tr><td colspan="6">No bills created yet.</td></tr>{% endfor %}
-</tbody></table></div>{% endblock %}
+{% extends "payments/base.html" %}
+{% block title %}Payment Tracking | Komal Vilas{% endblock %}
+{% block breadcrumb %}Payment tracking{% endblock %}
+{% block extra_css %}
+<style>
+.payment-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.payment-head h1{margin:0 0 6px}.payment-head p{margin:0;color:#64748b}
+.payment-actions{display:flex;gap:9px;flex-wrap:wrap}
+.payment-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.payment-stat{background:#fff;border:1px solid #e5eaf0;border-radius:14px;padding:17px;min-width:0}
+.payment-stat span{display:block;color:#64748b;font-size:12px;margin-bottom:8px}
+.payment-stat strong{font-size:24px;color:#172b4d;display:block;overflow-wrap:anywhere}
+.payment-stat small{display:block;color:#8492a6;margin-top:5px}
+.payment-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.payment-toolbar label{display:grid;gap:5px;color:#475569;font-size:13px}
+.payment-toolbar input{padding:9px 11px;border:1px solid #d7dee8;border-radius:8px;font:inherit}
+.section-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:24px 0 10px}
+.section-title h2{font-size:18px;margin:0}.section-title small{color:#64748b}
+.table-wrap{overflow-x:auto}.payment-table{width:100%;border-collapse:collapse;min-width:650px}
+.payment-table th,.payment-table td{padding:12px 13px;text-align:left;border-bottom:1px solid #edf0f4;font-size:13px}
+.payment-table th{color:#64748b;font-weight:600;background:#f8fafc}
+.status-pill{display:inline-block;padding:4px 9px;border-radius:30px;font-size:11px;font-weight:700}
+.status-paid{background:#e7f7ee;color:#187344}.status-pending{background:#fff1e7;color:#a34c12}.status-partial{background:#fff7d6;color:#88630b}
+.empty-state{padding:25px;text-align:center;color:#64748b}
+@media(max-width:900px){.payment-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.payment-stats{grid-template-columns:1fr 1fr}.payment-stat{padding:13px}.payment-stat strong{font-size:19px}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="payment-head">
+  <div><h1>Payment tracking</h1><p>See who has paid, who is partially paid and who still owes rent.</p></div>
+  <div class="payment-actions"><a class="btn" href="{% url 'payments:payment_create' %}">＋ Record payment</a><a class="btn alt" href="{% url 'payments:payment_list' %}">Payment history</a></div>
+</div>
+<form method="get" class="panel payment-toolbar">
+  <label>Billing month<input type="month" name="month" value="{{ selected_month }}"></label>
+  <button class="btn" type="submit">View month</button>
+  <span class="muted">Showing bills for the selected month only.</span>
+</form>
+<div class="payment-stats">
+  <div class="payment-stat"><span>Expected rent</span><strong>₹{{ total_due|floatformat:2 }}</strong><small>{{ tenant_count }} billed tenant{{ tenant_count|pluralize }}</small></div>
+  <div class="payment-stat"><span>Collected</span><strong>₹{{ total_paid|floatformat:2 }}</strong><small>{{ paid_count }} fully paid</small></div>
+  <div class="payment-stat"><span>Outstanding</span><strong>₹{{ total_outstanding|floatformat:2 }}</strong><small>{{ unpaid_count|add:partial_count }} tenant{{ unpaid_count|add:partial_count|pluralize }} need follow-up</small></div>
+  <div class="payment-stat"><span>Payment status</span><strong>{{ paid_count }}/{{ tenant_count }}</strong><small>{{ partial_count }} partial · {{ unpaid_count }} unpaid</small></div>
+</div>
+<div class="section-title"><h2>Pending payments</h2><small>People who still have a balance for {{ selected_month }}</small></div>
+<div class="panel table-wrap"><table class="payment-table"><thead><tr><th>Tenant</th><th>Phone</th><th>Room / bed</th><th>Rent due</th><th>Paid</th><th>Still owes</th><th>Status</th><th></th></tr></thead><tbody>
+{% for bill in pending_bills %}
+<tr>
+  <td><strong>{{ bill.member.full_name }}</strong></td>
+  <td>{{ bill.member.phone_number|default:"—" }}</td>
+  <td>{{ bill.room_label }}</td>
+  <td>₹{{ bill.amount_due|floatformat:2 }}</td>
+  <td>₹{{ bill.paid_total|floatformat:2 }}</td>
+  <td><strong>₹{{ bill.outstanding|floatformat:2 }}</strong></td>
+  <td>{% if bill.payment_status == "Partially paid" %}<span class="status-pill status-partial">Partially paid</span>{% else %}<span class="status-pill status-pending">Unpaid</span>{% endif %}</td>
+  <td><a href="{% url 'payments:member_dues' bill.member_id %}">Details</a></td>
+</tr>
+{% empty %}<tr><td colspan="8" class="empty-state">🎉 No pending rent for this month. Everyone with a generated bill is fully paid.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="section-title"><h2>All tenant payments</h2><small>Complete month-wise status</small></div>
+<div class="panel table-wrap"><table class="payment-table"><thead><tr><th>Tenant</th><th>Rent due</th><th>Paid</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>
+{% for bill in bills %}<tr><td>{{ bill.member.full_name }}</td><td>₹{{ bill.amount_due|floatformat:2 }}</td><td>₹{{ bill.paid_total|floatformat:2 }}</td><td>₹{{ bill.outstanding|floatformat:2 }}</td><td>{% if bill.payment_status == "Paid" %}<span class="status-pill status-paid">Paid</span>{% elif bill.payment_status == "Partially paid" %}<span class="status-pill status-partial">Partially paid</span>{% else %}<span class="status-pill status-pending">Unpaid</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="empty-state">No bills generated for this month yet. Generate bills below to start tracking.</td></tr>{% endfor %}
+</tbody></table></div>
+<form method="post" action="{% url 'payments:generate_monthly_bills' %}" class="panel payment-toolbar" style="margin-top:18px">{% csrf_token %}<label>Generate bills for<input type="month" name="month" value="{{ selected_month }}" required></label><button class="btn" type="submit">Generate from room pricing</button><span class="muted">Uses each occupied room's assigned rent. Existing bills are not duplicated.</span></form>
+{% endblock %}

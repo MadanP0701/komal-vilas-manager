@@ -4,11 +4,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Komal Vilas | {{ page_title|default:"Rooms" }}</title>
-  <link rel="stylesheet" href="{% static 'rooms/management.css' %}">
+  <title>{% block title %}Komal Vilas | Property Management{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'analytics/app.css' %}">
+  {% block extra_css %}{% endblock %}
 </head>
 <body>
-<header class="top"><a class="brand" href="/">Komal Vilas</a><nav><a href="/branches/">Branches</a><a href="{% url 'rooms:room_list' %}">Rooms</a><a href="{% url 'rooms:bed_list' %}">Beds</a></nav></header>
-<main class="wrap">{% block content %}{% endblock %}</main>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/">
+      <span class="brand-mark">KV</span>
+      <span><span class="brand-name">Komal Vilas</span><span class="brand-sub">PROPERTY MANAGEMENT</span></span>
+    </a>
+    <div class="side-label">WORKSPACE</div>
+    <a class="nav {% if request.path == '/' %}active{% endif %}" href="/"><span>▦</span> Overview</a>
+    <a class="nav {% if '/branches/' in request.path %}active{% endif %}" href="/branches/"><span>⌂</span> Branches</a>
+    <a class="nav {% if '/rooms/' in request.path or '/floors/' in request.path %}active{% endif %}" href="/branches/"><span>▦</span> Rooms &amp; Beds</a>
+    <a class="nav {% if '/members/' in request.path %}active{% endif %}" href="/members/"><span>♙</span> Members</a>
+    <a class="nav {% if '/payments/' in request.path %}active{% endif %}" href="/payments/"><span>₹</span> Payments</a>
+    <span class="nav disabled" title="Expense management is not implemented yet"><span>↗</span> Expenses <small>SOON</small></span>
+    <div class="side-label second">MANAGEMENT</div>
+    <span class="nav disabled" title="Reports are not implemented yet"><span>▤</span> Reports <small>SOON</small></span>
+    <span class="nav disabled" title="Settings are not implemented yet"><span>⚙</span> Settings <small>SOON</small></span>
+    <div class="sidebar-bottom"><span class="avatar">M</span><span><strong>Manager</strong><small>Komal Vilas</small></span></div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb"><a href="/">Workspace</a><span>/</span><strong>{% block breadcrumb %}Management{% endblock %}</strong></div>
+      <div class="top-actions"><span class="status-dot"></span><span class="live-label">Komal Vilas workspace</span><span class="avatar small">M</span></div>
+    </header>
+    <section class="page-content">
+      {% if messages %}{% for message in messages %}<div class="message">{{ message }}</div>{% endfor %}{% endif %}
+      {% block content %}{% endblock %}
+    </section>
+  </main>
+</div>
 </body>
 </html>

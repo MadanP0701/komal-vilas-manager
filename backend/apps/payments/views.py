@@ -17,7 +17,7 @@ def bill_list(request):
     )
     for bill in bills:
         bill.paid_total = (
-            bill.paymentallocation_set.aggregate(total=Sum("amount"))["total"]
+            bill.payment_allocations.aggregate(total=Sum("amount"))["total"]
             or Decimal("0.00")
         )
     return render(request, "payments/bill_list.html", {"bills": bills})

@@ -1,0 +1,25 @@
+KOMAL VILAS — UNIFIED APPLICATION UI
+
+This package standardizes the page shell so Branches, Rooms, Members and Payments keep the same persistent sidebar and top bar.
+
+INSTALL:
+1. Make a backup copy of your project folder.
+2. Extract this ZIP into the project root: komal-vilas.
+3. Allow files to merge/replace.
+4. Keep backend/project_config/urls.py unchanged.
+5. Run from the backend folder:
+   python manage.py check
+   python manage.py runserver
+6. Refresh with Ctrl+F5.
+
+WHAT THIS CHANGES:
+- Shared navigation shell on branch, room, member and payment pages.
+- Dashboard member/payment/branch links point to existing routes.
+- Adds the payment templates into the actual backend/apps/payments/templates/payments folder (they were nested in a package folder in the uploaded archive).
+- Corrects the bill-list view to use the PaymentAllocation related_name defined by your model.
+- Adds a shared responsive app stylesheet.
+
+KNOWN NOT-YET-BUILT AREAS:
+Expenses, Reports, Settings, search, filters and export remain unavailable and are not presented as working links. Dashboard figures are still demo data.
+
+This UI package does not change models, migrations, database, URL configuration or business logic.

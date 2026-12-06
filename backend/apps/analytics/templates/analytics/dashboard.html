@@ -9,6 +9,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'analytics/dashboard.css' %}">
+  <style>
+    .nav.disabled { opacity:.48; cursor:not-allowed; }
+    .disabled-action { opacity:.5; cursor:not-allowed; }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+  </style>
 </head>
 <body>
 <div class="app-shell">
@@ -18,33 +23,33 @@
       <div><div class="brand-name">Komal Vilas</div><div class="brand-sub">PROPERTY MANAGEMENT</div></div>
     </div>
     <div class="side-label">WORKSPACE</div>
-    <a class="nav active" href="#"><span>▦</span> Overview</a>
-    <a class="nav" href="{% url 'branches:branch_list' %}"><span>⌂</span> Branches</a>
-    <a class="nav" href="#"><span>♙</span> Members</a>
-    <a class="nav" href="#"><span>₹</span> Payments</a>
-    <a class="nav" href="#"><span>↗</span> Expenses</a>
+    <a class="nav active" href="/"><span>▦</span> Overview</a>
+    <a class="nav" href="/branches/"><span>⌂</span> Branches</a>
+    <a class="nav" href="/members/"><span>♙</span> Members</a>
+    <a class="nav" href="/payments/"><span>₹</span> Payments</a>
+    <span class="nav disabled" aria-disabled="true" title="Expense management is coming next"><span>↗</span> Expenses · coming soon</span>
     <div class="side-label second">MANAGEMENT</div>
-    <a class="nav" href="#"><span>▤</span> Reports</a>
-    <a class="nav" href="#"><span>⚙</span> Settings</a>
+    <span class="nav disabled" aria-disabled="true" title="Reports will be connected after analytics is built"><span>▤</span> Reports · coming soon</span>
+    <span class="nav disabled" aria-disabled="true" title="Settings will be added later"><span>⚙</span> Settings · coming soon</span>
     <div class="sidebar-bottom"><div class="avatar">M</div><div><strong>Manager</strong><small>Komal Vilas</small></div><span class="dots">•••</span></div>
   </aside>
 
   <main class="main">
     <header class="topbar">
       <div class="crumb">Workspace <span>/</span> <strong>Overview</strong></div>
-      <div class="top-actions"><span class="status-dot"></span><span class="live-label">All systems normal</span><button class="icon-btn">⌕</button><div class="avatar small">M</div></div>
+      <div class="top-actions"><span class="status-dot"></span><span class="live-label">All systems normal</span><button class="icon-btn" type="button" disabled title="Search will be added later">⌕</button><div class="avatar small">M</div></div>
     </header>
 
     <section class="page-heading">
       <div><div class="eyebrow">SUNDAY, 6 DECEMBER 2026</div><h1>Good evening.</h1><p>Here’s what’s happening across your properties.</p></div>
-      <div class="heading-actions"><button class="outline-btn">↓ Export report</button><button class="gold-btn">＋ Add transaction</button></div>
+      <div class="heading-actions"><button class="outline-btn" type="button" disabled title="Report export will be added with Reports">↓ Export report</button><a class="gold-btn" href="/payments/payments/add/">＋ Add transaction</a></div>
     </section>
 
     {% if demo_mode %}<div class="demo-note"><span>i</span> Preview dashboard — figures are sample data. We’ll connect your actual records next.</div>{% endif %}
 
     <section class="filters">
       <div class="filter-title">PERFORMANCE</div>
-      <button class="filter active">This month⌄</button><button class="filter">All branches⌄</button>
+      <button class="filter active" type="button" disabled title="Date filters will be connected with live analytics">This month⌄</button><button class="filter" type="button" disabled title="Branch filters will be connected with live analytics">All branches⌄</button>
       <div class="filter-spacer"></div><span class="updated">Last updated just now</span>
     </section>
 
@@ -60,7 +65,7 @@
 
     <section class="content-grid">
       <article class="panel collection-panel">
-        <div class="panel-heading"><div><h2>Collection overview</h2><p>Monthly rent collected · last 6 months</p></div><button class="more">•••</button></div>
+        <div class="panel-heading"><div><h2>Collection overview</h2><p>Monthly rent collected · last 6 months</p></div><button class="more" type="button" disabled>•••</button></div>
         <div class="chart-legend"><span><i></i> Collected rent</span><strong>₹18.6L <small>this month</small></strong></div>
         <div class="bar-chart">
           {% for month, height in monthly_collection %}
@@ -71,7 +76,7 @@
       </article>
 
       <article class="panel occupancy-panel">
-        <div class="panel-heading"><div><h2>Branch occupancy</h2><p>Occupied beds across branches</p></div><button class="more">•••</button></div>
+        <div class="panel-heading"><div><h2>Branch occupancy</h2><p>Occupied beds across branches</p></div><button class="more" type="button" disabled>•••</button></div>
         <div class="occupancy-total"><strong>81.4%</strong><span>overall occupancy</span></div>
         <div class="branch-list">
           {% for branch in branches %}
@@ -82,7 +87,7 @@
     </section>
 
     <section class="bottom-grid">
-      <article class="panel snapshot-panel"><div class="panel-heading"><div><h2>Financial snapshot</h2><p>Current month · all branches</p></div><a href="#">View details →</a></div>
+      <article class="panel snapshot-panel"><div class="panel-heading"><div><h2>Financial snapshot</h2><p>Current month · all branches</p></div><a href="/payments/">View details →</a></div>
         <div class="snapshot-row"><span>Rent billed</span><strong>₹21.0L</strong></div>
         <div class="snapshot-row"><span>Rent collected</span><strong>₹18.6L</strong></div>
         <div class="snapshot-row"><span>Branch expenses</span><strong>₹5.2L</strong></div>
@@ -91,12 +96,14 @@
         <small class="footnote">*Illustrative calculation based on sample figures.</small>
       </article>
       <article class="panel activity-panel"><div class="panel-heading"><div><h2>Quick actions</h2><p>Common tasks</p></div></div>
-        <div class="action-list"><a href="#"><span class="action-symbol">＋</span><span><strong>Add a member</strong><small>Register a new resident</small></span><b>→</b></a>
-        <a href="#"><span class="action-symbol">₹</span><span><strong>Record payment</strong><small>Update rent collection</small></span><b>→</b></a>
-        <a href="#"><span class="action-symbol">↗</span><span><strong>Add an expense</strong><small>Record business spending</small></span><b>→</b></a></div>
+        <div class="action-list">
+          <a href="/members/add/"><span class="action-symbol">＋</span><span><strong>Add a member</strong><small>Register a new resident</small></span><b>→</b></a>
+          <a href="/payments/payments/add/"><span class="action-symbol">₹</span><span><strong>Record payment</strong><small>Update rent collection</small></span><b>→</b></a>
+          <span class="disabled-action" title="Expense management is coming next"><span class="action-symbol">↗</span><span><strong>Add an expense</strong><small>Coming soon</small></span></span>
+        </div>
       </article>
     </section>
-    <footer>* This is the first visual dashboard draft. Navigation, filters and figures will become functional as we connect each section to the application data.</footer>
+    <footer>* Dashboard figures are currently sample data. Branches, members and payments open their existing management pages. Expenses, reports and settings will be connected as those modules are built.</footer>
   </main>
 </div>
 </body>

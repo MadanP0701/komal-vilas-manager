@@ -1,0 +1,5 @@
+{% extends "payments/base.html" %}{% block content %}
+<h1>Payments received</h1><div class="actions"><a class="btn" href="{% url 'payments:payment_create' %}">Record payment</a></div>
+<div class="panel"><table><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th></tr>
+{% for payment in payments %}<tr><td>{{ payment.payment_date }}</td><td>₹{{ payment.amount }}</td><td>{{ payment.payment_method }}</td><td>{{ payment.transaction_reference|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="4">No payments recorded yet.</td></tr>{% endfor %}</table></div>{% endblock %}

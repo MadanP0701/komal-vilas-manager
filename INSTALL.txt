@@ -1,0 +1,17 @@
+KOMAL VILAS DASHBOARD NAVIGATION FIX
+
+1. Extract this ZIP into your project root: komal-vilas.
+2. Allow it to replace:
+   backend/apps/analytics/templates/analytics/dashboard.html
+3. Keep your existing dashboard.css unchanged.
+4. Restart the Django development server and refresh the dashboard (Ctrl+F5).
+
+Connected destinations:
+- Overview: /
+- Branches: /branches/
+- Members: /members/
+- Payments: /payments/
+- Add member: /members/add/
+- Record payment: /payments/payments/add/
+
+Expenses, Reports, Settings, search, filters and export are visibly marked unavailable until those features are implemented. Dashboard figures remain demo data.

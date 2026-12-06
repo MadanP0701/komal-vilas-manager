@@ -1,0 +1,103 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Komal Vilas | Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'analytics/dashboard.css' %}">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">KV</div>
+      <div><div class="brand-name">Komal Vilas</div><div class="brand-sub">PROPERTY MANAGEMENT</div></div>
+    </div>
+    <div class="side-label">WORKSPACE</div>
+    <a class="nav active" href="#"><span>▦</span> Overview</a>
+    <a class="nav" href="#"><span>⌂</span> Branches</a>
+    <a class="nav" href="#"><span>♙</span> Members</a>
+    <a class="nav" href="#"><span>₹</span> Payments</a>
+    <a class="nav" href="#"><span>↗</span> Expenses</a>
+    <div class="side-label second">MANAGEMENT</div>
+    <a class="nav" href="#"><span>▤</span> Reports</a>
+    <a class="nav" href="#"><span>⚙</span> Settings</a>
+    <div class="sidebar-bottom"><div class="avatar">M</div><div><strong>Manager</strong><small>Komal Vilas</small></div><span class="dots">•••</span></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">Workspace <span>/</span> <strong>Overview</strong></div>
+      <div class="top-actions"><span class="status-dot"></span><span class="live-label">All systems normal</span><button class="icon-btn">⌕</button><div class="avatar small">M</div></div>
+    </header>
+
+    <section class="page-heading">
+      <div><div class="eyebrow">SUNDAY, 6 DECEMBER 2026</div><h1>Good evening.</h1><p>Here’s what’s happening across your properties.</p></div>
+      <div class="heading-actions"><button class="outline-btn">↓ Export report</button><button class="gold-btn">＋ Add transaction</button></div>
+    </section>
+
+    {% if demo_mode %}<div class="demo-note"><span>i</span> Preview dashboard — figures are sample data. We’ll connect your actual records next.</div>{% endif %}
+
+    <section class="filters">
+      <div class="filter-title">PERFORMANCE</div>
+      <button class="filter active">This month⌄</button><button class="filter">All branches⌄</button>
+      <div class="filter-spacer"></div><span class="updated">Last updated just now</span>
+    </section>
+
+    <section class="metric-grid">
+      {% for metric in metrics %}
+      <article class="metric-card">
+        <div class="metric-top"><span>{{ metric.label }}</span><span class="metric-icon">{% if forloop.counter == 1 %}♙{% elif forloop.counter == 2 %}⌂{% elif forloop.counter == 3 %}₹{% else %}◷{% endif %}</span></div>
+        <div class="metric-value">{{ metric.value }}</div>
+        <div class="metric-foot"><span class="positive">{{ metric.change }}</span><span>{{ metric.note }}</span></div>
+      </article>
+      {% endfor %}
+    </section>
+
+    <section class="content-grid">
+      <article class="panel collection-panel">
+        <div class="panel-heading"><div><h2>Collection overview</h2><p>Monthly rent collected · last 6 months</p></div><button class="more">•••</button></div>
+        <div class="chart-legend"><span><i></i> Collected rent</span><strong>₹18.6L <small>this month</small></strong></div>
+        <div class="bar-chart">
+          {% for month, height in monthly_collection %}
+          <div class="bar-column"><div class="bar-value" style="height:{{ height }}%"><span> </span></div><label>{{ month }}</label></div>
+          {% endfor %}
+        </div>
+        <div class="chart-foot"><span>Collection trend is illustrative</span><span class="trend">↗ 6.2% vs previous month</span></div>
+      </article>
+
+      <article class="panel occupancy-panel">
+        <div class="panel-heading"><div><h2>Branch occupancy</h2><p>Occupied beds across branches</p></div><button class="more">•••</button></div>
+        <div class="occupancy-total"><strong>81.4%</strong><span>overall occupancy</span></div>
+        <div class="branch-list">
+          {% for branch in branches %}
+          <div class="branch-row"><div class="branch-info"><strong>{{ branch.name }}</strong><span>{{ branch.occupied }}/{{ branch.total }} beds</span></div><div class="progress"><span style="width:{% widthratio branch.occupied branch.total 100 %}%"></span></div></div>
+          {% endfor %}
+        </div>
+      </article>
+    </section>
+
+    <section class="bottom-grid">
+      <article class="panel snapshot-panel"><div class="panel-heading"><div><h2>Financial snapshot</h2><p>Current month · all branches</p></div><a href="#">View details →</a></div>
+        <div class="snapshot-row"><span>Rent billed</span><strong>₹21.0L</strong></div>
+        <div class="snapshot-row"><span>Rent collected</span><strong>₹18.6L</strong></div>
+        <div class="snapshot-row"><span>Branch expenses</span><strong>₹5.2L</strong></div>
+        <div class="snapshot-row"><span>Shared expenses</span><strong>₹0.8L</strong></div>
+        <div class="snapshot-total"><span>Operating surplus*</span><strong>₹12.6L</strong></div>
+        <small class="footnote">*Illustrative calculation based on sample figures.</small>
+      </article>
+      <article class="panel activity-panel"><div class="panel-heading"><div><h2>Quick actions</h2><p>Common tasks</p></div></div>
+        <div class="action-list"><a href="#"><span class="action-symbol">＋</span><span><strong>Add a member</strong><small>Register a new resident</small></span><b>→</b></a>
+        <a href="#"><span class="action-symbol">₹</span><span><strong>Record payment</strong><small>Update rent collection</small></span><b>→</b></a>
+        <a href="#"><span class="action-symbol">↗</span><span><strong>Add an expense</strong><small>Record business spending</small></span><b>→</b></a></div>
+      </article>
+    </section>
+    <footer>* This is the first visual dashboard draft. Navigation, filters and figures will become functional as we connect each section to the application data.</footer>
+  </main>
+</div>
+</body>
+</html>

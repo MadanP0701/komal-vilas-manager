@@ -37,6 +37,13 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'apps.accounts.apps.AccountsConfig',
+    'apps.analytics.apps.AnalyticsConfig',
+    'apps.branches.apps.BranchesConfig',
+    'apps.expenses.apps.ExpensesConfig',
+    'apps.members.apps.MembersConfig',
+    'apps.payments.apps.PaymentsConfig',
+    'apps.rooms.apps.RoomsConfig',
 ]
 
 MIDDLEWARE = [
@@ -104,7 +111,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Kolkata'
 
 USE_I18N = True
 

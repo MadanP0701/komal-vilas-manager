@@ -1,0 +1,9 @@
+{% extends "members/base.html" %}
+{% block content %}
+<div class="heading"><div><p class="eyebrow">BED OCCUPANCY</p><h1>Bed allocations</h1><p class="muted">See which member is assigned to each bed.</p></div><a class="button" href="{% url 'members:allocation_add' %}">＋ Assign a bed</a></div>
+{% if messages %}{% for message in messages %}<p>{{ message }}</p>{% endfor %}{% endif %}
+<div class="panel"><table><thead><tr><th>MEMBER</th><th>BRANCH</th><th>ROOM / BED</th><th>FROM</th><th>TO</th><th>STATUS</th><th></th></tr></thead><tbody>
+{% for allocation in allocations %}<tr><td><strong>{{ allocation.member.full_name }}</strong></td><td>{{ allocation.bed.room.floor.branch.name }}</td><td>{{ allocation.bed.room.room_number }} / {{ allocation.bed.bed_number }}</td><td>{{ allocation.date_from|date:"d M Y" }}</td><td>{{ allocation.date_to|date:"d M Y"|default:"—" }}</td><td>{% if allocation.date_to %}Ended{% else %}Active{% endif %}</td><td>{% if not allocation.date_to %}<form method="post" action="{% url 'members:allocation_end' allocation.pk %}">{% csrf_token %}<button class="button" type="submit">End</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="empty">No bed allocations yet.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

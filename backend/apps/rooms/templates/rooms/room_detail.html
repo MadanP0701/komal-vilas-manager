@@ -1,0 +1,4 @@
+{% extends "branches/base.html" %}{% block content %}
+<p class="crumb"><a href="{% url 'branches:branch_list' %}">Branches</a> / <a href="{% url 'branches:branch_detail' room.floor.branch.pk %}">{{ room.floor.branch.name }}</a> / <a href="{% url 'branches:floor_detail' room.floor.pk %}">{{ room.floor.name|default:room.floor.floor_number }}</a> / Room {{ room.room_number }}</p>
+<div class="heading"><div><small>ROOM · {{ room.floor.branch.name }}</small><h1>Room {{ room.room_number }}</h1><p>{{ beds|length }} of {{ room.capacity }} beds created</p></div><a class="btn" href="{% url 'rooms:bed_add' room.pk %}">＋ Add bed</a></div>
+<div class="cards">{% for bed in beds %}<div class="card"><small>BED</small><h2>{{ bed.bed_number }}</h2><p>{% if bed.is_active %}Active{% else %}Inactive{% endif %}</p></div>{% empty %}<div class="empty">No beds yet. Add beds to this room.</div>{% endfor %}</div>{% endblock %}

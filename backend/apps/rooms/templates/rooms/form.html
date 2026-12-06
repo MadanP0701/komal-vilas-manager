@@ -1,9 +1,1 @@
-{% extends "rooms/base.html" %}
-{% block content %}
-<div class="heading"><div><p class="eyebrow">PROPERTY STRUCTURE</p><h1>{{ page_title }}</h1></div></div>
-<form method="post" class="panel form-panel">{% csrf_token %}
-{% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="error">{{ error }}</small>{% endfor %}</div>{% endfor %}
-{% if form.non_field_errors %}<div class="error">{{ form.non_field_errors }}</div>{% endif %}
-<div class="form-actions"><button class="button" type="submit">Save</button><a class="cancel" href="javascript:history.back()">Cancel</a></div>
-</form>
-{% endblock %}
+{% extends "branches/base.html" %}{% block content %}<div class="heading"><div><small>PROPERTY STRUCTURE</small><h1>{{ title }}</h1></div></div><form method="post" class="form">{% csrf_token %}{% for field in form %}<label>{{ field.label }}{{ field }}{% for error in field.errors %}<em>{{ error }}</em>{% endfor %}</label>{% endfor %}<button class="btn">Save</button> <a href="{{ back_url }}">Cancel</a></form>{% endblock %}

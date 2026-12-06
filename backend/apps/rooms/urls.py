@@ -1,11 +1,8 @@
 from django.urls import path
 from . import views
-
 app_name = "rooms"
-
 urlpatterns = [
-    path("", views.RoomListView.as_view(), name="room_list"),
-    path("add/", views.RoomCreateView.as_view(), name="room_add"),
-    path("beds/", views.BedListView.as_view(), name="bed_list"),
-    path("beds/add/", views.BedCreateView.as_view(), name="bed_add"),
+    path("floors/<int:floor_pk>/add/", views.room_add, name="room_add"),
+    path("<int:pk>/", views.room_detail, name="room_detail"),
+    path("<int:room_pk>/beds/add/", views.bed_add, name="bed_add"),
 ]

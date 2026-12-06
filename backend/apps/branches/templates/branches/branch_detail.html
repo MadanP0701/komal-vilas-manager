@@ -1,0 +1,4 @@
+{% extends "branches/base.html" %}{% block content %}
+<p class="crumb"><a href="{% url 'branches:branch_list' %}">Branches</a> / {{ branch.name }}</p>
+<div class="heading"><div><small>BRANCH</small><h1>{{ branch.name }}</h1><p>{{ branch.address }}</p></div><a class="btn" href="{% url 'branches:floor_add' branch.pk %}">＋ Add floor</a></div>
+<h2>Floors</h2><div class="cards">{% for floor in floors %}<a class="card" href="{% url 'branches:floor_detail' floor.pk %}"><small>FLOOR {{ floor.floor_number }}</small><h2>{{ floor.name|default:"Floor" }}</h2><b>View rooms →</b></a>{% empty %}<div class="empty">No floors yet. Add a floor to this branch.</div>{% endfor %}</div>{% endblock %}

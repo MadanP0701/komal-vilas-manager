@@ -1,34 +1,29 @@
-from django.urls import reverse_lazy
-from django.views.generic import ListView, CreateView
+from django.shortcuts import get_object_or_404, redirect, render
+from apps.branches.models import Floor
 from .models import Room, Bed
 from .forms import RoomForm, BedForm
 
+def room_add(request, floor_pk):
+    floor = get_object_or_404(Floor.objects.select_related("branch"), pk=floor_pk)
+    form = RoomForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        room = form.save(commit=False)
+        room.floor = floor
+        room.save()
+        return redirect("rooms:room_detail", pk=room.pk)
+    return render(request, "rooms/form.html", {"form":form, "title":f"Add room · {floor.name or floor.floor_number}", "back_url":f"/branches/floors/{floor.pk}/"})
 
-class RoomListView(ListView):
-    model = Room
-    template_name = "rooms/room_list.html"
-    context_object_name = "rooms"
-    ordering = ["floor__branch__name", "floor__floor_number", "room_number"]
+def room_detail(request, pk):
+    room = get_object_or_404(Room.objects.select_related("floor__branch"), pk=pk)
+    beds = room.beds.all().order_by("bed_number")
+    return render(request, "rooms/room_detail.html", {"room":room, "beds":beds})
 
-
-class RoomCreateView(CreateView):
-    model = Room
-    form_class = RoomForm
-    template_name = "rooms/form.html"
-    success_url = reverse_lazy("rooms:room_list")
-    extra_context = {"page_title": "Add room"}
-
-
-class BedListView(ListView):
-    model = Bed
-    template_name = "rooms/bed_list.html"
-    context_object_name = "beds"
-    ordering = ["room__floor__branch__name", "room__room_number", "bed_number"]
-
-
-class BedCreateView(CreateView):
-    model = Bed
-    form_class = BedForm
-    template_name = "rooms/form.html"
-    success_url = reverse_lazy("rooms:bed_list")
-    extra_context = {"page_title": "Add bed"}
+def bed_add(request, room_pk):
+    room = get_object_or_404(Room.objects.select_related("floor__branch"), pk=room_pk)
+    form = BedForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        bed = form.save(commit=False)
+        bed.room = room
+        bed.save()
+        return redirect("rooms:room_detail", pk=room.pk)
+    return render(request, "rooms/form.html", {"form":form, "title":f"Add bed · Room {room.room_number}", "back_url":f"/rooms/{room.pk}/"})

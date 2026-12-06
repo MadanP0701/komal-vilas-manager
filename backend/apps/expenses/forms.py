@@ -22,6 +22,9 @@ class ExpenseForm(forms.ModelForm):
             self.add_error("branch", "Select the branch for this expense.")
         if kind == "shared" and branch:
             self.add_error("branch", "Shared expenses are recorded centrally; leave branch blank.")
+        amount = cleaned.get("amount")
+        if amount is not None and amount <= 0:
+            self.add_error("amount", "Expense amount must be greater than zero.")
         return cleaned
 
 class ExpenseCategoryForm(forms.ModelForm):

@@ -66,6 +66,11 @@ class Expense(models.Model):
 
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="expense_amount_positive"),
+        ]
+
     def __str__(self):
         return f"{self.category} - Rs. {self.amount}"
 

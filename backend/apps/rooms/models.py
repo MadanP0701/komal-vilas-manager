@@ -17,6 +17,12 @@ class Room(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["floor", "room_number"], name="uniq_room_number_per_floor"),
+            models.CheckConstraint(condition=models.Q(capacity__gte=1), name="room_capacity_at_least_one"),
+        ]
+
     def __str__(self):
         return f"{self.floor} - Room {self.room_number}"
 
@@ -33,6 +39,11 @@ class Bed(models.Model):
     is_active = models.BooleanField(default=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["room", "bed_number"], name="uniq_bed_number_per_room"),
+        ]
 
     def __str__(self):
         return f"{self.room} - Bed {self.bed_number}"
@@ -54,6 +65,12 @@ class RoomFeeHistory(models.Model):
     effective_from = models.DateField()
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["room", "effective_from"], name="uniq_room_rent_effective_date"),
+            models.CheckConstraint(condition=models.Q(monthly_fee__gt=0), name="room_rent_must_be_positive"),
+        ]
 
     def __str__(self):
         return (

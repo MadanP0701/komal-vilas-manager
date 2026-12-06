@@ -34,6 +34,17 @@ class MonthlyBill(models.Model):
 
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["member", "billing_month"], name="uniq_member_month_bill"),
+            models.CheckConstraint(condition=models.Q(amount_due__gt=0), name="monthly_bill_amount_positive"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.billing_month:
+            self.billing_month = self.billing_month.replace(day=1)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.member} - {self.billing_month:%B %Y}"
 
@@ -44,6 +55,7 @@ class Payment(models.Model):
         ('cash', 'Cash'),
         ('upi', 'UPI'),
         ('bank', 'Bank Transfer'),
+        ('other', 'Not specified'),
     ]
 
     amount = models.DecimalField(
@@ -66,6 +78,11 @@ class Payment(models.Model):
     notes = models.TextField(blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="payment_amount_positive"),
+        ]
 
     def __str__(self):
         return f"Payment of Rs. {self.amount}"
@@ -91,6 +108,11 @@ class PaymentAllocation(models.Model):
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="payment_allocation_amount_positive"),
+        ]
 
     def __str__(self):
         return f"Rs. {self.amount} - {self.bill}"

@@ -33,42 +33,20 @@
 <div class="register-table-wrap">
 <table class="register-table">
 {% if tab == 'payments' %}
-<thead><tr><th>Date</th><th>Tenant</th><th>Bill month</th><th>Amount</th><th>Method</th><th>Reference</th><th>Notes</th></tr></thead><tbody>
-{% for row in payments %}<tr><td>{{ row.payment_date|date:"d M Y, h:i A" }}</td><td><strong>{{ row.member_names }}</strong></td><td>{{ row.bill_months }}</td><td class="amount">₹{{ row.amount|floatformat:2 }}</td><td>{{ row.get_payment_method_display }}</td><td>{{ row.transaction_reference|default:"—" }}</td><td>{{ row.notes|default:"—"|truncatechars:70 }}</td></tr>{% empty %}<tr><td colspan="7" class="empty">No payment records found.</td></tr>{% endfor %}
+<thead><tr><th>Date</th><th>Tenant / bill</th><th>Amount</th><th>Method</th><th>Reference</th><th>Notes</th></tr></thead><tbody>
+{% for row in payments %}<tr><td>{{ row.payment_date|date:"d M Y, h:i A" }}</td><td>{% for allocation in row.allocations.all %}{{ allocation.bill.member.full_name }} · {{ allocation.bill.billing_month|date:"F Y" }}{% if not forloop.last %}<br>{% endif %}{% empty %}Unallocated{% endfor %}</td><td class="amount">₹{{ row.amount|floatformat:2 }}</td><td>{{ row.get_payment_method_display }}</td><td>{{ row.transaction_reference|default:"—" }}</td><td>{{ row.notes|default:"—"|truncatechars:70 }}</td></tr>{% empty %}<tr><td colspan="6" class="empty">No payment records found.</td></tr>{% endfor %}
 {% elif tab == 'bills' %}
-<thead><tr><th>Member</th><th>Billing month</th><th>Amount due</th><th>Paid</th><th>Balance</th><th>Status / action</th></tr></thead><tbody>
-{% for row in bills %}
-<tr>
-  <td><strong>{{ row.member.full_name }}</strong><small class="cell-sub">{{ row.member.phone_number|default:"" }}</small></td>
-  <td>{{ row.billing_month|date:"F Y" }}</td>
-  <td class="amount">₹{{ row.amount_due|floatformat:2 }}</td>
-  <td class="amount">₹{{ row.paid_total|floatformat:2 }}</td>
-  <td class="amount"><strong>₹{{ row.balance_total|floatformat:2 }}</strong></td>
-  <td>
-    {% if row.balance_total <= 0 %}
-      <span style="color:#187344;font-weight:700">✓ PAID</span>
-    {% else %}
-      <form method="post" action="{% url 'payments:quick_mark_paid' row.pk %}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-        {% csrf_token %}
-        <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
-        <select name="payment_method" aria-label="Payment method" style="padding:6px;border:1px solid #d7dee8;border-radius:7px">
-          <option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option>
-        </select>
-        <button class="btn" type="submit" style="padding:7px 10px" onclick="return confirm('Record the remaining ₹{{ row.balance_total|floatformat:2 }} as paid?')">Mark PAID</button>
-      </form>
-    {% endif %}
-  </td>
-</tr>
-{% empty %}<tr><td colspan="6" class="empty">No monthly bills found.</td></tr>{% endfor %}
+<thead><tr><th>Member</th><th>Room</th><th>Billing month</th><th>Amount due</th><th>Paid</th><th>Balance</th><th>Status / action</th></tr></thead><tbody>
+{% for row in bills %}<tr><td>{{ row.member.full_name }}</td><td>{% if row.room %}{{ row.room.floor.branch.name }} · {{ row.room.room_number }}{% else %}—{% endif %}</td><td>{{ row.billing_month|date:"F Y" }}</td><td class="amount">₹{{ row.amount_due|floatformat:2 }}</td><td class="amount">₹{{ row.paid_total|floatformat:2 }}</td><td class="amount">₹{{ row.balance_total|floatformat:2 }}</td><td>{% if row.balance_total > 0 %}<form method="post" action="{% url 'payments:bill_mark_paid' row.pk %}">{% csrf_token %}<input type="hidden" name="next" value="/register/?tab=bills"><button class="btn" type="submit" onclick="return confirm('Mark {{ row.member.full_name }} as fully paid for {{ row.billing_month|date:'F Y' }}?')">PAID</button></form>{% else %}<strong>PAID</strong>{% endif %}</td></tr>{% empty %}<tr><td colspan="7" class="empty">No monthly bills found.</td></tr>{% endfor %}
 {% elif tab == 'members' %}
 <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Joined</th><th>Status</th></tr></thead><tbody>
-{% for row in members %}<tr><td>{{ row.full_name }}</td><td>{{ row.phone_number }}</td><td>{{ row.email|default:"—" }}</td><td>{{ row.date_of_joining|date:"d M Y" }}</td><td>{{ row.is_active|yesno:"Active,Inactive" }}</td></tr>{% empty %}<tr><td colspan="5" class="empty">No members found.</td></tr>{% endfor %}
+{% for row in members %}<tr><td>{{ row.full_name }}</td><td>{{ row.phone_number|default:"NA" }}</td><td>{{ row.email|default:"—" }}</td><td>{{ row.date_of_joining|date:"d M Y" }}</td><td>{{ row.is_active|yesno:"Active,Inactive" }}</td></tr>{% empty %}<tr><td colspan="5" class="empty">No members found.</td></tr>{% endfor %}
 {% elif tab == 'expenses' %}
 <thead><tr><th>Date</th><th>Type</th><th>Branch</th><th>Category</th><th>Amount</th><th>Method</th><th>Description</th></tr></thead><tbody>
 {% for row in expenses %}<tr><td>{{ row.expense_date|date:"d M Y" }}</td><td>{{ row.get_expense_type_display }}</td><td>{{ row.branch.name|default:"Shared" }}</td><td>{{ row.category.name }}</td><td class="amount">₹{{ row.amount|floatformat:2 }}</td><td>{{ row.get_payment_method_display }}</td><td>{{ row.description|truncatechars:60 }}</td></tr>{% empty %}<tr><td colspan="7" class="empty">No expenses found.</td></tr>{% endfor %}
 {% else %}
 <thead><tr><th>Member</th><th>Phone</th><th>Branch</th><th>Room / bed</th><th>From</th><th>To</th><th>Status</th></tr></thead><tbody>
-{% for row in occupancy %}<tr><td>{{ row.member.full_name }}</td><td>{{ row.member.phone_number }}</td><td>{{ row.bed.room.floor.branch.name }}</td><td>{{ row.bed.room.room_number }} / {{ row.bed.bed_number }}</td><td>{{ row.date_from|date:"d M Y" }}</td><td>{{ row.date_to|date:"d M Y"|default:"—" }}</td><td>{{ row.date_to|yesno:"Ended,Active" }}</td></tr>{% empty %}<tr><td colspan="7" class="empty">No occupancy records found.</td></tr>{% endfor %}
+{% for row in occupancy %}<tr><td>{{ row.member.full_name }}</td><td>{{ row.member.phone_number|default:"NA" }}</td><td>{{ row.bed.room.floor.branch.name }}</td><td>{{ row.bed.room.room_number }} / {{ row.bed.bed_number }}</td><td>{{ row.date_from|date:"d M Y" }}</td><td>{{ row.date_to|date:"d M Y"|default:"—" }}</td><td>{{ row.date_to|yesno:"Ended,Active" }}</td></tr>{% empty %}<tr><td colspan="7" class="empty">No occupancy records found.</td></tr>{% endfor %}
 {% endif %}
 </tbody></table></div>
 <div class="register-foot"><span>Showing up to 500 matching records per tab.</span><span>Last page render: {{ updated_at|date:"d M Y, h:i:s A" }} · Auto-refresh in 60 seconds</span></div>

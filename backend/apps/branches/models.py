@@ -22,5 +22,10 @@ class Floor(models.Model):
     name = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["branch", "floor_number"], name="uniq_floor_number_per_branch"),
+        ]
+
     def __str__(self):
         return f"{self.branch.name} - Floor {self.floor_number}"

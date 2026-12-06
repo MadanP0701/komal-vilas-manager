@@ -1,33 +1,3 @@
-{% extends "payments/base.html" %}
-{% block content %}
-<div class="payment-head">
-  <div><h1>{{ member.full_name }} · Monthly dues</h1><p>Review every generated bill and settle the remaining balance directly here.</p></div>
-  <a class="btn alt" href="{% url 'members:member_list' %}">Back to members</a>
-</div>
-<div class="panel">
-  <h2>Outstanding total: ₹{{ outstanding_total|floatformat:2 }}</h2>
-  <div class="table-wrap"><table class="payment-table">
-    <thead><tr><th>Month</th><th>Billed</th><th>Paid</th><th>Outstanding</th><th>Status / action</th></tr></thead>
-    <tbody>
-    {% for row in rows %}
-      <tr>
-        <td>{{ row.bill.billing_month|date:"F Y" }}</td>
-        <td>₹{{ row.bill.amount_due|floatformat:2 }}</td>
-        <td>₹{{ row.paid|floatformat:2 }}</td>
-        <td><strong>₹{{ row.due|floatformat:2 }}</strong></td>
-        <td>
-          {% if row.due <= 0 %}<span class="status-pill status-paid">PAID</span>
-          {% else %}
-            <form method="post" action="{% url 'payments:quick_mark_paid' row.bill.pk %}" style="display:flex;gap:6px;flex-wrap:wrap">
-              {% csrf_token %}<input type="hidden" name="return_to" value="{{ request.get_full_path }}">
-              <select name="payment_method" aria-label="Payment method"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option></select>
-              <button class="btn" type="submit" onclick="return confirm('Record the remaining ₹{{ row.due|floatformat:2 }} as paid?')">Mark PAID</button>
-            </form>
-          {% endif %}
-        </td>
-      </tr>
-    {% empty %}<tr><td colspan="5">No bills found.</td></tr>{% endfor %}
-    </tbody>
-  </table></div>
-</div>
-{% endblock %}
+{% extends "payments/base.html" %}{% block content %}<h1>{{ member.full_name }} · Monthly dues</h1>
+<div class="panel"><h2>Outstanding total: ₹{{ outstanding_total }}</h2><table><tr><th>Month</th><th>Billed</th><th>Paid</th><th>Outstanding</th><th>Action</th></tr>
+{% for row in rows %}<tr><td>{{ row.bill.billing_month|date:"F Y" }}</td><td>₹{{ row.bill.amount_due }}</td><td>₹{{ row.paid }}</td><td>₹{{ row.due }}</td><td>{% if row.due > 0 %}<form method="post" action="{% url 'payments:bill_mark_paid' row.bill.pk %}">{% csrf_token %}<input type="hidden" name="next" value="/payments/members/{{ member.pk }}/dues/"><button class="btn" type="submit">PAID</button></form>{% else %}PAID{% endif %}</td></tr>{% empty %}<tr><td colspan="5">No bills found.</td></tr>{% endfor %}</table></div>{% endblock %}

@@ -5,12 +5,16 @@
     <small>ROOM · {{ room.floor.branch.name }}</small>
     <h1>Room {{ room.room_number }}</h1>
     <p>{{ occupied_count }} of {{ room.capacity }} people currently assigned · {{ available_count }} available</p>
+    <p>Current monthly rent per tenant: {% if current_rent %}₹{{ current_rent|floatformat:2 }}{% else %}Not set{% endif %}</p>
   </div>
+  <div class="head-actions">
+    <a class="btn btn-light" href="{% url 'rooms:bulk_rent' %}?branch={{ room.floor.branch.pk }}">₹ Set room rent</a>
   {% if available_count > 0 %}
     <a class="btn" href="{% url 'rooms:room_person_add' room.pk %}">＋ Add person</a>
   {% else %}
     <span class="btn" style="opacity:.55;cursor:not-allowed">Room full</span>
   {% endif %}
+  </div>
 </div>
 
 <div class="cards">
@@ -19,28 +23,14 @@
       <small>PERSON {{ forloop.counter }}</small>
       {% if slot.member %}
         <h2>{{ slot.member.full_name }}</h2>
-        <p>{{ slot.member.phone_number }}</p>
+        <p>{{ slot.member.phone_number|default:"NA" }}</p>
         {% if slot.bill %}
-          <p style="margin:10px 0 4px"><strong>{{ current_month|date:"F Y" }}:</strong>
-            {% if slot.bill.balance_total <= 0 %}
-              <span style="color:#187344;font-weight:700">PAID</span>
-            {% else %}
-              <span style="color:#a34c12;font-weight:700">Due ₹{{ slot.bill.balance_total|floatformat:2 }}</span>
-            {% endif %}
-          </p>
-          {% if slot.bill.balance_total > 0 %}
-            <form method="post" action="{% url 'payments:quick_mark_paid' slot.bill.pk %}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">
-              {% csrf_token %}
-              <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
-              <select name="payment_method" aria-label="Payment method" style="max-width:130px;padding:7px;border:1px solid #d7dee8;border-radius:8px">
-                <option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option>
-              </select>
-              <button class="btn" type="submit" onclick="return confirm('Record the full remaining balance as paid?')">✓ Mark PAID</button>
-            </form>
-          {% endif %}
-        {% else %}
-          <p style="color:#64748b;font-size:12px">No bill generated for {{ current_month|date:"F Y" }}.</p>
-        {% endif %}
+          <p><strong>Rent: ₹{{ slot.bill.amount_due|floatformat:2 }}</strong></p>
+          <p>Paid ₹{{ slot.paid|floatformat:2 }} · Balance ₹{{ slot.balance|floatformat:2 }}</p>
+          {% if slot.balance > 0 %}
+            <form method="post" action="{% url 'payments:bill_mark_paid' slot.bill.pk %}">{% csrf_token %}<input type="hidden" name="next" value="/rooms/{{ room.pk }}/"><button class="btn" type="submit" onclick="return confirm('Mark {{ slot.member.full_name }} as fully paid for this month?')">PAID · Settle balance</button></form>
+          {% else %}<span class="status-pill status-paid">PAID</span>{% endif %}
+        {% else %}<p>Monthly bill not created — check room rent setup.</p>{% endif %}
       {% else %}
         <h2>Available</h2>
         <p>This place is vacant</p>

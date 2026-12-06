@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -84,12 +85,47 @@ WSGI_APPLICATION = 'project_config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# PostgreSQL is the default database. The connection details come from the
+# environment (see .env.example). SQLite is used ONLY when DJANGO_DB_ENGINE=sqlite
+# is set explicitly - e.g. to export the legacy local database or to roll back.
+# There is deliberately no silent fallback to SQLite: if the Postgres settings are
+# missing the app stops with a clear error instead of starting on the wrong database.
+DB_ENGINE = os.environ.get('DJANGO_DB_ENGINE', 'postgres').strip().lower()
+
+if DB_ENGINE == 'sqlite':
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
     }
-}
+elif DB_ENGINE in ('postgres', 'postgresql'):
+    _missing_db_settings = [
+        name for name in ('POSTGRES_DB', 'POSTGRES_USER') if not os.environ.get(name)
+    ]
+    if _missing_db_settings:
+        raise ImproperlyConfigured(
+            'Missing PostgreSQL setting(s): ' + ', '.join(_missing_db_settings) + '. '
+            'Copy .env.example to .env (in the folder that contains backend/) and fill in '
+            'the POSTGRES_* values.'
+        )
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ['POSTGRES_DB'],
+            'USER': os.environ['POSTGRES_USER'],
+            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
+            'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+            'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+        }
+    }
+    # Hosted databases (Neon, Supabase, Render, RDS, ...) usually need POSTGRES_SSLMODE=require.
+    if os.environ.get('POSTGRES_SSLMODE'):
+        DATABASES['default']['OPTIONS'] = {'sslmode': os.environ['POSTGRES_SSLMODE']}
+else:
+    raise ImproperlyConfigured(
+        "DJANGO_DB_ENGINE must be 'postgres' or 'sqlite', got %r." % DB_ENGINE
+    )
 
 
 # Password validation

@@ -12,7 +12,7 @@ class Member(models.Model):
 
     full_name = models.CharField(max_length=150)
 
-    phone_number = models.CharField(max_length=15)
+    phone_number = models.CharField(max_length=15, blank=True)
 
     alternate_phone = models.CharField(
         max_length=15,

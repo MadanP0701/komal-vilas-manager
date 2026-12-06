@@ -5,37 +5,37 @@ from django.contrib import messages
 from django.db import transaction, models
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
 
 from apps.members.models import Member
 from .forms import MonthlyBillForm, PaymentForm, BillAllocationForm
 from .models import MonthlyBill, Payment, PaymentAllocation
+from .services import ensure_month_bills, settle_bill
 
 
 def bill_list(request):
     from datetime import date
+    from django.utils import timezone
 
-    # Default to the current month, while allowing the manager to inspect any
-    # previous billing month without opening individual member records.
-    today = timezone.localdate()
-    selected_month = request.GET.get("month", today.strftime("%Y-%m"))
+    # Default to the current local month, while allowing the manager to inspect
+    # any previous billing month without opening individual member records.
+    selected_month = request.GET.get("month", timezone.localdate().strftime("%Y-%m"))
     try:
         year, month = [int(part) for part in selected_month.split("-")]
-        month_start = date(year, month, 1)
-        if month < 1 or month > 12:
+        if month < 1 or month > 12 or year < 2000 or year > 2100:
             raise ValueError
+        month_start = date(year, month, 1)
     except (TypeError, ValueError):
-        month_start = today.replace(day=1)
-        selected_month = month_start.strftime("%Y-%m")
+        month_start = timezone.localdate().replace(day=1)
         year, month = month_start.year, month_start.month
+        selected_month = month_start.strftime("%Y-%m")
 
     from calendar import monthrange
     from apps.rooms.models import RoomAllocation
     month_end = date(year, month, monthrange(year, month)[1])
+    ensure_month_bills(month_start)
     active_allocations = RoomAllocation.objects.filter(date_from__lte=month_end).filter(
         models.Q(date_to__isnull=True) | models.Q(date_to__gte=month_start)
-    ).select_related("bed__room")
+    ).select_related("bed__room").order_by("-date_from", "-pk")
     room_by_member = {}
     for allocation in active_allocations:
         room_by_member.setdefault(
@@ -80,60 +80,12 @@ def bill_list(request):
         "selected_month": selected_month,
         "total_due": total_due,
         "total_paid": total_paid,
-        "total_outstanding": total_due - total_paid,
+        "total_outstanding": max(total_due - total_paid, Decimal("0.00")),
         "tenant_count": len(bills),
         "paid_count": paid_count,
         "partial_count": partial_count,
         "unpaid_count": unpaid_count,
     })
-
-
-
-
-def quick_mark_paid(request, bill_id):
-    """Record the remaining balance as a real payment from any bill screen."""
-    if request.method != "POST":
-        return redirect("payments:bill_list")
-
-    return_to = request.POST.get("return_to", "")
-    if not url_has_allowed_host_and_scheme(return_to, allowed_hosts={request.get_host()}):
-        return_to = ""
-
-    method = request.POST.get("payment_method", "cash")
-    valid_methods = {choice[0] for choice in Payment.PAYMENT_METHODS}
-    if method not in valid_methods:
-        method = "cash"
-
-    with transaction.atomic():
-        bill = get_object_or_404(
-            MonthlyBill.objects.select_for_update().select_related("member"),
-            pk=bill_id,
-        )
-        paid = (
-            PaymentAllocation.objects.filter(bill=bill)
-            .aggregate(total=Sum("amount"))["total"]
-            or Decimal("0.00")
-        )
-        balance = max(bill.amount_due - paid, Decimal("0.00"))
-        if balance <= 0:
-            messages.info(request, f"{bill.member.full_name}'s {bill.billing_month:%B %Y} bill is already paid.")
-        else:
-            payment = Payment.objects.create(
-                amount=balance,
-                payment_method=method,
-                payment_date=timezone.now(),
-                notes=f"Quick marked as fully paid for {bill.billing_month:%B %Y}.",
-            )
-            PaymentAllocation.objects.create(payment=payment, bill=bill, amount=balance)
-            messages.success(
-                request,
-                f"₹{balance:,.2f} recorded for {bill.member.full_name}. "
-                f"{bill.billing_month:%B %Y} is now fully paid.",
-            )
-
-    if return_to:
-        return redirect(return_to)
-    return redirect("payments:bill_list")
 
 
 def bill_create(request):
@@ -153,17 +105,27 @@ def payment_list(request):
     payments = Payment.objects.prefetch_related(
         "allocations__bill__member"
     ).order_by("-payment_date", "-created_at")
-    for payment in payments:
-        payment.member_names = ", ".join(
-            dict.fromkeys(a.bill.member.full_name for a in payment.allocations.all())
-        ) or "—"
-        payment.bill_months = ", ".join(
-            dict.fromkeys(a.bill.billing_month.strftime("%b %Y") for a in payment.allocations.all())
-        ) or "—"
     return render(request, "payments/payment_list.html", {"payments": payments})
 
 
+def bill_mark_paid(request, bill_id):
+    if request.method != "POST":
+        return redirect("payments:bill_list")
+    get_object_or_404(MonthlyBill, pk=bill_id)
+    bill, payment, created = settle_bill(bill_id)
+    if created:
+        messages.success(request, f"{bill.member.full_name}'s {bill.billing_month:%B %Y} bill settled. ₹{payment.amount:,.2f} recorded as a real payment.")
+    else:
+        messages.info(request, "This bill is already fully paid. No duplicate payment was created.")
+    destination = request.POST.get("next", "")
+    if destination.startswith(("/register/", "/rooms/", "/payments/", "/members/")):
+        return redirect(destination)
+    return redirect("payments:bill_list")
+
+
 def payment_create(request):
+    from django.utils import timezone
+    ensure_month_bills(timezone.localdate().replace(day=1))
     member_id = request.GET.get("member") or request.POST.get("member")
     member = get_object_or_404(Member, pk=member_id) if member_id else None
 
@@ -177,12 +139,13 @@ def payment_create(request):
         )
 
         if form.is_valid() and formset.is_valid():
-            selected = [
-                (f.cleaned_data["bill"], f.cleaned_data["amount"])
-                for f in formset
-                if f.cleaned_data.get("bill")
-                and f.cleaned_data.get("amount")
-            ]
+            grouped = {}
+            for f in formset:
+                bill = f.cleaned_data.get("bill")
+                amount = f.cleaned_data.get("amount")
+                if bill and amount:
+                    grouped[bill.pk] = (bill, grouped.get(bill.pk, (bill, Decimal("0.00")))[1] + amount)
+            selected = list(grouped.values())
             total = sum((amount for _, amount in selected), Decimal("0.00"))
 
             if not member or not selected:
@@ -206,10 +169,23 @@ def payment_create(request):
                     messages.error(request, f"Allocation exceeds the remaining balance for {over_limit}.")
                 else:
                     with transaction.atomic():
+                        locked_bills = {
+                            b.pk: b for b in MonthlyBill.objects.select_for_update().filter(
+                                pk__in=[bill.pk for bill, _ in selected]
+                            )
+                        }
+                        for bill, amount in selected:
+                            current = locked_bills[bill.pk]
+                            paid_now = PaymentAllocation.objects.filter(bill=current).aggregate(
+                                total=Sum("amount")
+                            )["total"] or Decimal("0.00")
+                            if paid_now + amount > current.amount_due:
+                                messages.error(request, f"The balance for {current} changed. Refresh and try again.")
+                                return redirect("payments:bill_list")
                         payment = form.save()
                         for bill, amount in selected:
                             PaymentAllocation.objects.create(
-                                payment=payment, bill=bill, amount=amount
+                                payment=payment, bill=locked_bills[bill.pk], amount=amount
                             )
                     messages.success(request, "Payment recorded.")
                     return redirect("payments:payment_list")
@@ -223,6 +199,19 @@ def payment_create(request):
             initial=[{"bill": bill.pk} for bill in bills],
             form_kwargs={"member": member},
         )
+    bill_map = {}
+    if member:
+        bill_rows = MonthlyBill.objects.filter(member=member).annotate(
+            paid_total=Sum("payment_allocations__amount")
+        )
+        bill_map = {b.pk: b for b in bill_rows}
+    for allocation_form in formset:
+        bill_id = allocation_form["bill"].value()
+        bill_obj = bill_map.get(int(bill_id)) if str(bill_id or "").isdigit() else None
+        allocation_form.bill_obj = bill_obj
+        if bill_obj:
+            bill_obj.paid_total = bill_obj.paid_total or Decimal("0.00")
+            bill_obj.balance = max(bill_obj.amount_due - bill_obj.paid_total, Decimal("0.00"))
 
     return render(
         request,
@@ -231,12 +220,14 @@ def payment_create(request):
             "form": form,
             "formset": formset,
             "member": member,
-            "members": Member.objects.filter(is_active=True).order_by("full_name"),
+            "members": Member.objects.order_by("full_name"),
         },
     )
 
 
 def member_dues(request, member_id):
+    from django.utils import timezone
+    ensure_month_bills(timezone.localdate().replace(day=1))
     member = get_object_or_404(Member, pk=member_id)
     bills = MonthlyBill.objects.filter(member=member).annotate(
         paid_total=Sum("payment_allocations__amount")
@@ -274,26 +265,11 @@ def generate_monthly_bills(request):
     except (TypeError, ValueError):
         messages.error(request, "Choose a valid billing month.")
         return redirect("payments:bill_list")
-    created = 0
-    skipped = 0
-    allocations = RoomAllocation.objects.filter(date_from__lte=month_end).filter(
-        models.Q(date_to__isnull=True) | models.Q(date_to__gte=month_start)
-    ).select_related("member", "bed__room")
-    with transaction.atomic():
-        for allocation in allocations:
-            if MonthlyBill.objects.filter(member=allocation.member, billing_month=month_start).exists():
-                skipped += 1
-                continue
-            # Use the latest rent that became effective during or before the
-            # billing month. This supports future-dated rent set mid-month;
-            # this version bills a full monthly amount (no automatic proration).
-            fee = RoomFeeHistory.objects.filter(
-                room=allocation.bed.room, effective_from__lte=month_end
-            ).order_by("-effective_from", "-created_at").first()
-            if not fee:
-                skipped += 1
-                continue
-            MonthlyBill.objects.create(member=allocation.member, room=allocation.bed.room, billing_month=month_start, amount_due=fee.monthly_fee)
-            created += 1
+    from .services import ensure_month_bills
+    created = ensure_month_bills(month_start)
+    allocations_count = RoomAllocation.objects.filter(
+        date_from__lte=month_end
+    ).filter(models.Q(date_to__isnull=True) | models.Q(date_to__gte=month_start)).count()
+    skipped = max(allocations_count - created, 0)
     messages.success(request, f"Generated {created} bill(s) for {month_start:%B %Y}. {skipped} allocation(s) skipped (already billed or no rent set).")
     return redirect("payments:bill_list")

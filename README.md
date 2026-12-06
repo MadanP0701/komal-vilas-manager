@@ -1,91 +1,97 @@
-# Komal Vilas Business Management
+# Komal Vilas PG Management
 
-A Django-based property/PG management workspace with branches, rooms, members, billing, payments, expenses, reports and a database-backed digital register.
+Django-based PG operations app for branches, floors, rooms, tenants, occupancy, rent, payments, expenses, reports and the Excel Centre.
 
-## Install / run on Windows
+## Install / update on Windows
 
-1. **Back up your existing project folder and `backend/db.sqlite3` first.** The upgrade ZIP intentionally does not include the database, so extracting it will not overwrite your business records.
-2. Extract this ZIP into your existing project folder (the folder containing `backend/`) and allow files to merge/replace.
-3. Open PowerShell in `backend/`. Create and activate a virtual environment if needed:
+1. Close the running Django server.
+2. Back up your existing project folder and database. Running `py backup_database.py` from `backend/` creates a consistent backup of whichever database is configured (PostgreSQL via `pg_dump`, or the old SQLite file) in `backups/`, outside `backend/`.
+3. Extract this ZIP directly into your existing `komal-vilas` project root — the folder that already contains `backend/`. Merge folders and replace code files when prompted. **This ZIP intentionally excludes `backend/db.sqlite3`, `.env`, `.venv` and `.git`.**
+4. Open PowerShell in `backend/`, activate your existing virtual environment, then run:
+
    ```powershell
-   py -m venv .venv
    .\.venv\Scripts\Activate.ps1
-   py -m pip install -r ..\requirements.txt
-   ```
-4. Check the project and create the first manager account:
-   ```powershell
    py manage.py check
    py manage.py migrate
-   py manage.py createsuperuser
+   py manage.py test
    py manage.py runserver
    ```
-5. Open `http://127.0.0.1:8000/` and sign in with the superuser account.
 
-## What changed
+5. Open `http://127.0.0.1:8000/` and sign in.
 
-- **Digital Register:** searchable database views for members, payments, monthly bills, expenses and occupancy history. The page refreshes every 60 seconds and reflects records saved in the app.
-- **Excel workbook:** use **Export all to Excel** to download a workbook with separate Members, Payments, Monthly bills, Expenses and Occupancy sheets. Filters, frozen headings and readable column widths are included.
-- **Dashboard navigation:** Digital Register is available from the sidebar and overview. The unused “Settings — Soon” placeholder was removed.
-- **Payment safety:** allocations are checked against bill balances before a payment is saved, avoiding a server error and partial records.
-- **Authentication:** business pages and exports require a signed-in user. Create a superuser as shown above.
-- **Query improvements:** bill lists and dues use aggregate queries rather than one extra database query per bill.
+The app uses **PostgreSQL**. If you are still on the old local SQLite database, follow [Moving from SQLite to PostgreSQL](#moving-from-sqlite-to-postgresql) first.
 
-## Important operational notes
+If this is a fresh installation, create the manager account once with `py manage.py createsuperuser` before running the server.
 
-- The register is live against the app's database and auto-refreshes; Excel export is a point-in-time snapshot. It is **not** a shared Microsoft Excel Online workbook and edits made inside a downloaded `.xlsx` do not sync back into this app.
-- Existing SQLite data is preserved by this upgrade package. Back up `backend/db.sqlite3` regularly. For multiple people using the app simultaneously over a network, move to PostgreSQL and deploy behind HTTPS before relying on it as a production system.
-- Before public or internet deployment, set a long random `DJANGO_SECRET_KEY`, set `DJANGO_DEBUG=0`, and configure `DJANGO_ALLOWED_HOSTS`. The included default secret is development-only.
-- This application is an operational register, not audited accounting or tax software. Verify financial totals against source receipts and bank records.
+## Moving from SQLite to PostgreSQL
+
+A one-time move that copies every record from the old `backend/db.sqlite3` into PostgreSQL. The SQLite file is only ever read, never changed, so you can always go back.
+
+**1. Install PostgreSQL** (version 14 or newer) and make sure the server is running.
+
+**2. Create an empty, UTF-8 database and a user** (in pgAdmin's Query Tool, or `psql` as the `postgres` user):
+
+```sql
+CREATE USER komal_vilas WITH PASSWORD 'choose-a-strong-password' CREATEDB;
+CREATE DATABASE komal_vilas OWNER komal_vilas ENCODING 'UTF8' TEMPLATE template0;
+```
+
+`CREATEDB` lets `py manage.py test` create its temporary test database. Use a fresh, empty database: the transfer refuses to run if the target already holds records.
+
+**3. Configure the connection.** Copy `.env.example` to `.env` (in the folder that contains `backend/`) and fill in the `POSTGRES_*` values. If `.env` already exists, just add them. Without them the app refuses to start rather than silently using the old SQLite file.
+
+**4. Back up the SQLite file** (copy `backend/db.sqlite3` somewhere safe), then in PowerShell from `backend/`:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+py -m pip install -r ..\requirements.txt
+py manage.py check
+py manage.py migrate
+py migrate_sqlite_to_postgres.py
+```
+
+`migrate` creates the empty tables; `migrate_sqlite_to_postgres.py` copies the data in a single transaction and compares every table row-by-row before saving. It prints a table of counts and ends with `SUCCESS`. If it prints `STOPPED`, nothing was written to PostgreSQL; read the message, fix it, and run it again.
+
+**5. Start the app:** `py manage.py runserver`, then sign in again (login sessions are not copied). Check a few records and the Payment Tracking page.
+
+**Going back:** set `DJANGO_DB_ENGINE=sqlite` (in `.env`, or `$env:DJANGO_DB_ENGINE="sqlite"` for one PowerShell session) and the app uses your untouched SQLite file again. Anything entered after the move lives only in PostgreSQL.
+
+## Rent and billing rules
+
+- Rent is charged **per tenant**, not divided among people sharing a room. If Room 101 is ₹6,000/month, each tenant assigned to it receives a ₹6,000 bill for that month.
+- Assigning a tenant to a room automatically creates their current-month bill when the room has an applicable rent record and the joining date has arrived.
+- Opening Payment Tracking also fills missing bills for the selected month. The bulk generator remains available for backfilling or checking older months; it will not create duplicate bills.
+- Each tenant can have only one monthly bill per billing month. A bill stores a room snapshot so moving later does not rewrite historical branch/floor attribution.
+- Rent history is unique per room/effective date. If older records contain duplicate rent entries for the same date, the migration keeps the latest entry (the uploaded database duplicates checked during this update had matching rent values). Legacy duplicate tenant-month bills are consolidated, payment allocations are retained, and the highest original bill amount is kept.
+- Bills already issued are not silently changed when room rent changes. A new rent effective date applies to bills that have not yet been created for the relevant month.
+- This version bills the full monthly rent; it does not prorate partial months.
+
+## Payments
+
+- The PAID shortcut is available on the room page, Members list, Payment Tracking, Excel Centre → Monthly Bills, and a tenant's dues page.
+- PAID records a real payment and allocation for the remaining balance. It does not merely change a status label. Repeated clicks after settlement do not create another payment.
+- The shortcut records the method as **Not specified** because a one-click action cannot know whether the tenant paid by cash, UPI or bank. Use Record Payment when you need to record the actual method/reference or allocate a partial payment.
+- Partial payments remain supported. Allocations cannot exceed a bill's outstanding balance.
+
+## Tenant details
+
+Phone numbers are optional. `NA`, `N/A` and `-` are normalized to blank, displayed as `NA`, and are not used to identify or merge tenants. If a phone number is supplied, it can be used to find an existing tenant during room assignment.
+
+## Excel Centre and exports
+
+The Excel Centre is a live, searchable view of the app's database. The Excel export is a point-in-time workbook; editing the downloaded workbook does not sync changes back into the app.
+
+## Data and production readiness
+
+- Data lives in PostgreSQL, which handles several people using the app at once. It is not automatically backed up: run `py backup_database.py` regularly (it needs PostgreSQL's `pg_dump`, found automatically on a standard Windows install) and keep backups on a separate drive or secure cloud location. Test a restore at least once: `pg_restore --no-owner --dbname <database> --host <host> --username <user> <backup>.dump` into an empty database.
+- `py manage.py test` needs a database user with permission to create databases (`CREATEDB`, see above).
+- Before internet deployment, configure a unique secret key, `DJANGO_DEBUG=0`, correct `DJANGO_ALLOWED_HOSTS`, HTTPS, staff permissions and automated backups.
+- This is an operational PG management tool, not audited accounting or tax software. Reconcile payment and expense totals against receipts and bank/UPI statements.
 
 ## Troubleshooting
 
-- If Excel export says `openpyxl` is missing, run `py -m pip install openpyxl` in the active environment.
-- If you cannot sign in, create/reset a staff account using `py manage.py createsuperuser` or `py manage.py changepassword <username>`.
-- If a page is missing after extraction, confirm you merged the ZIP into the project root containing `backend/`, not inside `backend/` itself.
-
-## December 2026 business workflow updates
-
-- **Settings:** Open Settings in the sidebar to maintain the business name, contact details, address, invoice prefix and billing day.
-- **Room pricing:** Settings → Manage room pricing. Select multiple rooms, enter one monthly amount and effective date, then apply. Each update is stored in room fee history; older pricing records remain available.
-- **Automatic monthly billing:** Rent & Payments → Monthly bills → Generate from room pricing. Choose the billing month. Each active allocation is billed at the rent assigned to its room as of the first day of that month. Existing bills are left unchanged; allocations without an applicable room rent are skipped.
-- **Unified dashboard:** The dashboard combines the operational and financial overview. The old Overview URL redirects to it.
-- **Excel Centre:** The central workbook export includes members, payments, monthly bills, expenses, occupancy, room pricing history and branch/room details.
-- **Reusable selections:** Existing branches and expense categories remain shared database selections in their respective forms, rather than requiring duplicate text entry.
-
-Run database migrations after updating: `python manage.py migrate` from the `backend` directory.
-
-## Bulk rent billing rule (December 2026 update)
-
-Room pricing is stored as a dated rent history. The configured monthly amount is
-charged **per active tenant**, not divided among occupants sharing a room.
-When a rent change is applied with an effective date on or before today, the
-application creates the current month's bill for each active tenant in the
-selected rooms. A future effective date is saved and will be used when that
-billing month is generated. Existing bills are not overwritten, and payment
-allocations remain attached to their original bills. This version does not
-prorate rent for partial months; the full monthly amount is billed.
-
-## Data reliability and deployment
-
-The default development database is a local SQLite file at
-`backend/db.sqlite3`. It persists between restarts, but it is not automatically
-backed up or synchronized to another device. Keep dated backups outside the
-project folder (preferably encrypted and on a separate drive/cloud backup),
-verify restores periodically, and do not rely on a single OneDrive-synced live
-SQLite file for simultaneous multi-user access. Before remote/multi-user
-production use, configure PostgreSQL, production secrets, `DEBUG=False`, HTTPS,
-restricted staff permissions, and tested automated backups. Financial records
-should be reconciled against bank/UPI statements; this application is not a
-substitute for a professionally reviewed accounting system.
-
-
-## Quick payment actions and simpler daily workflow
-
-- **Mark PAID from the room:** each occupied tenant card shows the current month's bill and remaining balance. Choose Cash, UPI or Bank and press **Mark PAID**.
-- **Mark PAID from Excel Centre:** open **Excel Centre → Monthly bills** and use the action beside the relevant bill.
-- The same shortcut is available from **Rent & Payments** and the tenant's **Monthly dues** page.
-- The shortcut creates a real `Payment` and `PaymentAllocation` record for the **remaining balance**. A partially paid bill is therefore settled only for what is still outstanding; it is not just relabelled as paid.
-- Payment history and the Excel Centre Payments tab now show the tenant and bill month linked to each payment.
-- No database schema change or migration is required for these shortcuts.
-
-Choose the correct payment method before pressing the button. The action is available only when a monthly bill exists; generate the month's bills first if a tenant's room card says no bill has been generated.
+- Run `py manage.py check` after merging code.
+- `Missing PostgreSQL setting(s)` means `.env` is missing or incomplete (see step 3 above). `password authentication failed` means the user/password in `.env` do not match the PostgreSQL user; `connection refused` means the PostgreSQL service is not running or `POSTGRES_HOST`/`POSTGRES_PORT` are wrong.
+- Run `py manage.py migrate` after every update that includes migrations.
+- If Excel export reports missing `openpyxl`, run `py -m pip install openpyxl` in the active virtual environment.
+- If you cannot sign in, use `py manage.py createsuperuser` or `py manage.py changepassword <username>`.

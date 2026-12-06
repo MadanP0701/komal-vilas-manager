@@ -6,6 +6,6 @@
 <div class="grid">{% for field in form %}<div class="field"><label>{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}</div>
 <h3>Bill allocations</h3>{{ formset.management_form }}
 <table><tr><th>Month</th><th>Bill amount</th><th>Allocation amount (₹)</th></tr>
-{% for allocation in formset %}<tr><td>{{ allocation.bill }}{{ allocation.bill.value|default:"" }}{% for b in member.monthlybill_set.all %}{% if b.pk == allocation.bill.value %}{{ b.billing_month|date:"F Y" }}{% endif %}{% endfor %}</td><td>Enter allocation below</td><td>{{ allocation.amount }}{{ allocation.errors }}</td></tr>{% empty %}<tr><td colspan="3">No bills exist for this member yet.</td></tr>{% endfor %}</table>
+{% for allocation in formset %}<tr><td>{{ allocation.bill }}{% if allocation.bill_obj %}{{ allocation.bill_obj.billing_month|date:"F Y" }}{% else %}Bill{% endif %}</td><td>{% if allocation.bill_obj %}₹{{ allocation.bill_obj.amount_due|floatformat:2 }}<small> · Balance ₹{{ allocation.bill_obj.balance|floatformat:2 }}</small>{% else %}—{% endif %}</td><td>{{ allocation.amount }}{{ allocation.errors }}</td></tr>{% empty %}<tr><td colspan="3">No bills exist for this member yet.</td></tr>{% endfor %}</table>
 <button class="btn">Save payment</button></form>{% else %}<p class="muted">Select a member to load their monthly bills.</p>{% endif %}
 </div>{% endblock %}

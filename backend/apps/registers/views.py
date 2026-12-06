@@ -10,6 +10,7 @@ from apps.members.models import Member
 from apps.payments.models import MonthlyBill, Payment, PaymentAllocation
 from apps.expenses.models import Expense
 from apps.rooms.models import RoomAllocation, RoomFeeHistory, Room
+from apps.payments.services import ensure_month_bills
 
 
 def _money(value):
@@ -17,6 +18,7 @@ def _money(value):
 
 
 def register_home(request):
+    ensure_month_bills(timezone.localdate().replace(day=1))
     tab = request.GET.get("tab", "payments")
     if tab not in {"members", "payments", "bills", "expenses", "occupancy"}:
         tab = "payments"
@@ -25,9 +27,7 @@ def register_home(request):
     members = Member.objects.all().order_by("full_name")
     if search:
         members = members.filter(full_name__icontains=search) | members.filter(phone_number__icontains=search)
-    payments = Payment.objects.prefetch_related(
-        "allocations__bill__member"
-    ).order_by("-payment_date", "-created_at")
+    payments = Payment.objects.prefetch_related("allocations__bill__member").all().order_by("-payment_date", "-created_at")
     bills = MonthlyBill.objects.select_related("member").annotate(
         paid_total=Sum("payment_allocations__amount")
     ).order_by("-billing_month", "member__full_name")
@@ -37,7 +37,9 @@ def register_home(request):
     ).order_by("-date_from")
 
     if search:
-        payments = payments.filter(transaction_reference__icontains=search) | payments.filter(notes__icontains=search)
+        payments = (payments.filter(transaction_reference__icontains=search)
+                    | payments.filter(notes__icontains=search)
+                    | payments.filter(allocations__bill__member__full_name__icontains=search)).distinct()
         bills = bills.filter(member__full_name__icontains=search)
         expenses = expenses.filter(description__icontains=search) | expenses.filter(category__name__icontains=search)
         occupancy = occupancy.filter(member__full_name__icontains=search)
@@ -46,19 +48,11 @@ def register_home(request):
     for bill in bills:
         bill.paid_total = _money(bill.paid_total)
         bill.balance_total = max(bill.amount_due - bill.paid_total, Decimal("0.00"))
-
-    payments = list(payments[:500])
-    for payment in payments:
-        payment.member_names = ", ".join(
-            dict.fromkeys(a.bill.member.full_name for a in payment.allocations.all())
-        ) or "—"
-        payment.bill_months = ", ".join(
-            dict.fromkeys(a.bill.billing_month.strftime("%b %Y") for a in payment.allocations.all())
-        ) or "—"
+        bill.payment_status = "Paid" if bill.balance_total == 0 else ("Partial" if bill.paid_total > 0 else "Unpaid")
 
     context = {
         "tab": tab, "search": search,
-        "members": members[:500], "payments": payments,
+        "members": members[:500], "payments": payments[:500],
         "bills": bills, "expenses": expenses[:500],
         "occupancy": occupancy[:500],
         "member_count": Member.objects.count(),
@@ -86,7 +80,7 @@ def export_workbook(request):
     sheets = [
         ("Members", ["Name", "Phone", "Alternate phone", "Email", "Gender", "Joined", "Active", "Notes"],
          Member.objects.all().order_by("full_name"),
-         lambda x: [x.full_name, x.phone_number, x.alternate_phone, x.email, x.gender, x.date_of_joining, "Yes" if x.is_active else "No", x.notes]),
+         lambda x: [x.full_name, x.phone_number or "NA", x.alternate_phone, x.email, x.gender, x.date_of_joining, "Yes" if x.is_active else "No", x.notes]),
         ("Payments", ["Payment date", "Amount (INR)", "Method", "Reference", "Notes"],
          Payment.objects.all().order_by("-payment_date"),
          lambda x: [timezone.localtime(x.payment_date).replace(tzinfo=None), float(x.amount), x.get_payment_method_display(), x.transaction_reference, x.notes]),

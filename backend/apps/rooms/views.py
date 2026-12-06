@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.db import transaction, models
-from django.db.models import Exists, OuterRef, Sum
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -8,6 +8,8 @@ from apps.branches.models import Floor
 from apps.members.models import Member
 from .models import Room, Bed, RoomAllocation
 from .forms import RoomForm, RoomPersonForm
+from apps.members.services import create_member_allocation
+from django.core.exceptions import ValidationError
 
 
 def room_add(request, floor_pk):
@@ -16,6 +18,9 @@ def room_add(request, floor_pk):
     if request.method == "POST" and form.is_valid():
         room = form.save(commit=False)
         room.floor = floor
+        if Room.objects.filter(floor=floor, room_number=room.room_number).exists():
+            form.add_error('room_number', 'This room number already exists on this floor.')
+            return render(request, "rooms/form.html", {"form": form, "title": f"Add room · {floor.name or floor.floor_number}", "back_url": f"/branches/floors/{floor.pk}/"})
         room.save()
         for slot_number in range(1, room.capacity + 1):
             Bed.objects.create(room=room, bed_number=str(slot_number))
@@ -28,102 +33,84 @@ def room_add(request, floor_pk):
 
 
 def room_detail(request, pk):
+    from datetime import date
+    from decimal import Decimal
+    from django.db.models import Sum
+    from apps.payments.models import MonthlyBill
+    from apps.payments.services import ensure_month_bills
+
     room = get_object_or_404(Room.objects.select_related("floor__branch"), pk=pk)
     existing = room.beds.count()
     for slot_number in range(existing + 1, room.capacity + 1):
         Bed.objects.get_or_create(room=room, bed_number=str(slot_number))
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    ensure_month_bills(month_start)
     slots = room.beds.filter(is_active=True).order_by("id")
     occupied = {
         allocation.bed_id: allocation
         for allocation in RoomAllocation.objects.filter(
-            bed__room=room, date_to__isnull=True
-        ).select_related("member")
+            bed__room=room, date_from__lte=today
+        ).filter(models.Q(date_to__isnull=True) | models.Q(date_to__gte=today)).select_related("member")
     }
-    from apps.payments.models import MonthlyBill
-    from decimal import Decimal
-
-    current_month = timezone.localdate().replace(day=1)
-    member_ids = [allocation.member_id for allocation in occupied.values()]
-    bills_by_member = {}
-    for bill in MonthlyBill.objects.filter(
-        member_id__in=member_ids, billing_month=current_month
-    ).annotate(paid_total=Sum("payment_allocations__amount")):
-        bill.paid_total = bill.paid_total or Decimal("0.00")
-        bill.balance_total = max(bill.amount_due - bill.paid_total, Decimal("0.00"))
-        bills_by_member[bill.member_id] = bill
-
     slot_rows = []
     for slot in slots:
         allocation = occupied.get(slot.pk)
-        member = allocation.member if allocation else None
-        slot_rows.append({
-            "bed": slot,
-            "member": member,
-            "bill": bills_by_member.get(member.pk) if member else None,
-        })
-
+        row = {"bed": slot, "member": allocation.member if allocation else None}
+        if allocation:
+            bill = MonthlyBill.objects.filter(member=allocation.member, billing_month=month_start).annotate(
+                paid_total=Sum("payment_allocations__amount")
+            ).first()
+            row["bill"] = bill
+            row["paid"] = (bill.paid_total or Decimal("0.00")) if bill else Decimal("0.00")
+            row["balance"] = max(bill.amount_due - row["paid"], Decimal("0.00")) if bill else None
+        slot_rows.append(row)
     occupied_count = len(occupied)
+    fee = room.fee_history.filter(effective_from__lte=today).order_by("-effective_from", "-created_at").first()
     return render(request, "rooms/room_detail.html", {
-        "room": room,
-        "beds": slots,
-        "slot_rows": slot_rows,
-        "current_month": current_month,
+        "room": room, "beds": slots, "slot_rows": slot_rows,
         "occupied_count": occupied_count,
         "available_count": max(room.capacity - occupied_count, 0),
+        "current_rent": fee.monthly_fee if fee else None,
+        "month_start": month_start,
     })
 
 
 def room_person_add(request, pk):
-    room = get_object_or_404(Room.objects.select_related("floor__branch"), pk=pk, is_active=True)
+    room = get_object_or_404(Room.objects.select_related("floor__branch"), pk=pk, is_active=True, floor__branch__is_active=True)
     form = RoomPersonForm(request.POST or None, initial={"date_of_joining": timezone.localdate()})
 
     if request.method == "POST" and form.is_valid():
+        joining = form.cleaned_data["date_of_joining"]
         with transaction.atomic():
-            # Make sure the room has one internal allocation slot per capacity place.
             for slot_number in range(1, room.capacity + 1):
                 Bed.objects.get_or_create(room=room, bed_number=str(slot_number))
-
-            # A place is available when it has NO active allocation.
-            # Using exclude(allocations__date_to__isnull=True) on a reverse
-            # relation can incorrectly filter out beds with no allocations.
             active_allocation = RoomAllocation.objects.filter(
-                bed_id=OuterRef("pk"),
-                date_to__isnull=True,
-            )
-            available_bed = (
-                room.beds.filter(is_active=True)
-                .annotate(has_active_allocation=Exists(active_allocation))
-                .filter(has_active_allocation=False)
-                .order_by("id")
-                .first()
-            )
+                bed_id=OuterRef("pk"), date_from__lte=joining
+            ).filter(models.Q(date_to__isnull=True) | models.Q(date_to__gte=joining))
+            available_bed = room.beds.filter(is_active=True).annotate(
+                has_active_allocation=Exists(active_allocation)
+            ).filter(has_active_allocation=False).order_by("id").first()
             if available_bed is None:
-                form.add_error(None, "This room is full. There are no available places.")
+                form.add_error(None, "This room is full for the selected joining date.")
             else:
-                phone = form.cleaned_data["phone_number"].strip()
-                member = Member.objects.filter(phone_number=phone).first()
-                if member and member.room_allocations.filter(date_to__isnull=True).exists():
-                    form.add_error("phone_number", "This person already has an active room allocation.")
-                else:
-                    if member is None:
-                        member = Member.objects.create(
-                            full_name=form.cleaned_data["full_name"].strip(),
-                            phone_number=phone,
-                            date_of_joining=form.cleaned_data["date_of_joining"],
-                            is_active=True,
-                        )
-                    else:
-                        member.full_name = form.cleaned_data["full_name"].strip()
-                        member.date_of_joining = form.cleaned_data["date_of_joining"]
-                        member.is_active = True
-                        member.save(update_fields=["full_name", "date_of_joining", "is_active", "updated_at"])
-                    RoomAllocation.objects.create(
-                        member=member,
-                        bed=available_bed,
-                        date_from=form.cleaned_data["date_of_joining"],
+                try:
+                    member, allocation = create_member_allocation(
+                        full_name=form.cleaned_data.get("full_name", ""),
+                        phone_number=form.cleaned_data.get("phone_number", ""),
+                        bed=available_bed, date_from=joining,
+                        existing_member=form.cleaned_data.get("existing_member"),
                     )
+                    from apps.payments.models import MonthlyBill
+                    current_bill = MonthlyBill.objects.filter(
+                        member=member, billing_month=timezone.localdate().replace(day=1)
+                    ).first()
                     messages.success(request, f"{member.full_name} added to Room {room.room_number}.")
+                    if not current_bill:
+                        messages.warning(request, "No current-month bill was created. Check that this room has a rent effective today and that the joining date is not in the future.")
                     return redirect("rooms:room_detail", pk=room.pk)
+                except ValidationError as exc:
+                    form.add_error(None, exc.messages[0])
 
     return render(request, "rooms/add_person.html", {"room": room, "form": form})
 
@@ -162,8 +149,8 @@ def bulk_rent(request):
             amount = Decimal(request.POST.get("monthly_fee", ""))
             effective = date.fromisoformat(request.POST.get("effective_from", ""))
             selected = list(rooms.filter(pk__in=ids))
-            if amount <= 0 or not selected:
-                raise ValueError("Select at least one room and enter a rent greater than zero.")
+            if not amount.is_finite() or amount <= 0 or not selected:
+                raise ValueError("Select at least one room and enter a valid rent greater than zero.")
             if effective < date(2000, 1, 1):
                 raise ValueError("Choose a valid effective date.")
 
@@ -175,8 +162,9 @@ def bulk_rent(request):
 
             with transaction.atomic():
                 for room in selected:
-                    RoomFeeHistory.objects.create(
-                        room=room, monthly_fee=amount, effective_from=effective
+                    RoomFeeHistory.objects.update_or_create(
+                        room=room, effective_from=effective,
+                        defaults={"monthly_fee": amount},
                     )
 
                 # Business rule confirmed by the owner: rent is charged per tenant,
@@ -190,7 +178,7 @@ def bulk_rent(request):
                         date_from__lte=today,
                     ).filter(
                         models.Q(date_to__isnull=True) | models.Q(date_to__gte=today)
-                    ).select_related("member", "bed__room").order_by("member_id", "id")
+                    ).select_related("member", "bed__room").order_by("member_id", "-date_from", "-id")
 
                     seen_members = set()
                     for allocation in active_allocations:

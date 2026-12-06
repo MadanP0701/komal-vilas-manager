@@ -11,6 +11,7 @@ from apps.expenses.models import Expense
 from apps.members.models import Member
 from apps.payments.models import MonthlyBill, PaymentAllocation
 from apps.rooms.models import Room, RoomAllocation
+from apps.payments.services import ensure_month_bills
 
 
 def _month_bounds(value):
@@ -33,6 +34,7 @@ def dashboard(request):
     today = timezone.localdate()
     selected_month = request.GET.get("month", "")
     month_start, month_end = _month_bounds(selected_month)
+    ensure_month_bills(month_start)
     selected_branch = request.GET.get("branch", "")
 
     branches = Branch.objects.filter(is_active=True).order_by("name")
@@ -44,9 +46,11 @@ def dashboard(request):
         billing_month__year=month_start.year,
         billing_month__month=month_start.month,
     )
+    # Compare rent billed and rent collected against the same billing month.
+    # A late payment for this month's bill still counts toward this month's collection rate.
     allocations = PaymentAllocation.objects.filter(
-        payment__payment_date__date__gte=month_start,
-        payment__payment_date__date__lte=month_end,
+        bill__billing_month__year=month_start.year,
+        bill__billing_month__month=month_start.month,
     )
     expenses = Expense.objects.filter(
         expense_date__gte=month_start,
@@ -58,10 +62,10 @@ def dashboard(request):
         # Historical branch attribution is not stored in the present schema.
         branch_member_ids = RoomAllocation.objects.filter(
             bed__room__floor__branch=branch,
-            date_to__isnull=True,
-        ).values_list("member_id", flat=True)
-        bills = bills.filter(member_id__in=branch_member_ids)
-        allocations = allocations.filter(bill__member_id__in=branch_member_ids)
+            date_from__lte=today,
+        ).filter(Q(date_to__isnull=True) | Q(date_to__gte=today)).values_list("member_id", flat=True)
+        bills = bills.filter(Q(room__floor__branch=branch) | Q(room__isnull=True, member_id__in=branch_member_ids))
+        allocations = allocations.filter(Q(bill__room__floor__branch=branch) | Q(bill__room__isnull=True, bill__member_id__in=branch_member_ids))
         # Shared expenses remain central business expenses; do not allocate them
         # to a branch simply because a branch filter is selected.
         expenses = expenses.filter(
@@ -88,7 +92,8 @@ def dashboard(request):
 
     room_qs = Room.objects.filter(is_active=True, floor__branch__is_active=True)
     allocation_qs = RoomAllocation.objects.filter(
-        date_to__isnull=True,
+        date_from__lte=today,
+    ).filter(Q(date_to__isnull=True) | Q(date_to__gte=today)).filter(
         bed__is_active=True,
         bed__room__is_active=True,
         bed__room__floor__branch__is_active=True,
@@ -109,7 +114,8 @@ def dashboard(request):
         item_rooms = Room.objects.filter(is_active=True, floor__branch=item)
         item_capacity = sum(item_rooms.values_list("capacity", flat=True))
         item_occupied = RoomAllocation.objects.filter(
-            date_to__isnull=True,
+            date_from__lte=today,
+        ).filter(Q(date_to__isnull=True) | Q(date_to__gte=today)).filter(
             bed__is_active=True,
             bed__room__is_active=True,
             bed__room__floor__branch=item,
@@ -140,16 +146,15 @@ def dashboard(request):
         first = date(year, month, 1)
         last = date(year, month, monthrange(year, month)[1])
         paid = PaymentAllocation.objects.filter(
-            payment__payment_date__date__gte=first,
-            payment__payment_date__date__lte=last,
+            bill__billing_month__year=first.year,
+            bill__billing_month__month=first.month,
         )
         exp = Expense.objects.filter(expense_date__gte=first, expense_date__lte=last)
         if branch:
             member_ids = RoomAllocation.objects.filter(
-                bed__room__floor__branch=branch,
-                date_to__isnull=True,
-            ).values_list("member_id", flat=True)
-            paid = paid.filter(bill__member_id__in=member_ids)
+                bed__room__floor__branch=branch, date_from__lte=last,
+            ).filter(Q(date_to__isnull=True) | Q(date_to__gte=first)).values_list("member_id", flat=True)
+            paid = paid.filter(Q(bill__room__floor__branch=branch) | Q(bill__room__isnull=True, bill__member_id__in=member_ids))
             exp = exp.filter(expense_type="branch", branch=branch)
         collected = _money(paid.aggregate(total=Sum("amount"))["total"])
         spent = _money(exp.aggregate(total=Sum("amount"))["total"])
@@ -169,8 +174,9 @@ def dashboard(request):
         row["expenses_width"] = float(row["expenses"] / max_trend * 100)
 
     member_count = (
-        Member.objects.filter(is_active=True, room_allocations__date_to__isnull=True,
-                              room_allocations__bed__room__floor__branch=branch).distinct().count()
+        Member.objects.filter(is_active=True, room_allocations__date_from__lte=today)
+        .filter(Q(room_allocations__date_to__isnull=True) | Q(room_allocations__date_to__gte=today),
+                room_allocations__bed__room__floor__branch=branch).distinct().count()
         if branch else Member.objects.filter(is_active=True).count()
     )
 

@@ -27,7 +27,6 @@ load_dotenv(BASE_DIR.parent / ".env")
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-only-change-this-secret-before-deployment')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').strip().lower() in ('true', '1', 'yes')
 
 ALLOWED_HOSTS = [
@@ -48,7 +47,7 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = True
 
     # Required if your host/proxy (Nginx, Render, Railway, AWS) terminates SSL
-    if os.environ.get('DJANGO_USE_PROXY_SSL', 'False').strip().lower() in ('true', '1', 'yes'):
+    if os.environ.get('DJANGO_USE_PROXY_SSL', 'True').strip().lower() in ('true', '1', 'yes'):
         SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Application definition
@@ -105,11 +104,6 @@ WSGI_APPLICATION = 'project_config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# PostgreSQL is the default database. The connection details come from the
-# environment (see .env.example). SQLite is used ONLY when DJANGO_DB_ENGINE=sqlite
-# is set explicitly - e.g. to export the legacy local database or to roll back.
-# There is deliberately no silent fallback to SQLite: if the Postgres settings are
-# missing the app stops with a clear error instead of starting on the wrong database.
 DB_ENGINE = os.environ.get('DJANGO_DB_ENGINE', 'postgres').strip().lower()
 
 if DB_ENGINE == 'sqlite':
@@ -139,7 +133,6 @@ elif DB_ENGINE in ('postgres', 'postgresql'):
             'PORT': os.environ.get('POSTGRES_PORT', '5432'),
         }
     }
-    # Hosted databases (Neon, Supabase, Render, RDS, ...) usually need POSTGRES_SSLMODE=require.
     if os.environ.get('POSTGRES_SSLMODE'):
         DATABASES['default']['OPTIONS'] = {'sslmode': os.environ['POSTGRES_SSLMODE']}
 else:
@@ -182,8 +175,17 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
